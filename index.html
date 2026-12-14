@@ -581,6 +581,8 @@ function update(dt){
   if(chargeT<=0)startFire();
  }else if(beamState==='fire'){
   fireT-=dt; finMat.emissiveIntensity=1.6;
+  // beam direction locked to head facing, re-evaluated every frame
+  beamD.set(Math.sin(gz.rotation.y),0,Math.cos(gz.rotation.y));
   muzzle.getWorldPosition(beamO);
   beamGroup.position.copy(beamO);
   beamGroup.lookAt(beamO.x+beamD.x*BEAM_LEN,beamO.y,beamO.z+beamD.z*BEAM_LEN);
@@ -698,6 +700,8 @@ window.G={
  get alive(){let n=0;for(const b of buildings)if(!b.destroyed)n++;return n;},
  get pos(){return [gz.position.x,gz.position.z];},
  get beamState(){return beamState;},
+ beamDir(){return [beamD.x,beamD.z];},
+ get yaw(){return gz.rotation.y;},
  start(){startGame();},
  setMove(x,y){joyVec.x=x;joyVec.y=y;},
  fire(){beamPress();},
