@@ -722,7 +722,7 @@ function tailPress(){
   const dx=c.m.position.x-gz.position.x, dz=c.m.position.z-gz.position.z;
   if(dx*dx+dz*dz<TAIL_R*TAIL_R)flattenCar(c); }
  damageUnitsInRadius(gz.position.x,gz.position.z,TAIL_R,TAIL_DMG*dmgMult(),false);
- clearProjectilesInRadius(gz.position.x,gz.position.z,TAIL_R); // swat incoming fire out of the air
+ tailSwats+=clearProjectilesInRadius(gz.position.x,gz.position.z,TAIL_R); // swat incoming fire out of the air
  igniteLeaksInRadius(gz.position.x,gz.position.z,TAIL_R);
  shake=Math.min(shake+0.5,1.2); sfxWhoosh();
 }
@@ -968,9 +968,12 @@ function setupObjectives(){
  for(const b of buildings)if(b.h>tallest.h)tallest=b;
  tallest.isObjective=true; tallest.objId='landmark'; tallest.hp*=2.4;
  tallest.mesh.material=new THREE.MeshLambertMaterial({color:0x39415c,emissive:0x7f9bff,emissiveIntensity:0.4});
- // power plant = building nearest city center, glowing green
+ // power plant = building nearest city center, glowing green. Must be a DIFFERENT building
+ // than the landmark (tallest): one building carries a single objId, so if both objectives
+ // landed on the same building it would orphan the other and make the city unwinnable.
  let pp=null,bd=1e9;
- for(const b of buildings){ const d=Math.hypot(b.cx,b.cz); if(d<bd&&b.h>12){bd=d;pp=b;} }
+ for(const b of buildings){ if(b===tallest)continue; const d=Math.hypot(b.cx,b.cz); if(d<bd&&b.h>12){bd=d;pp=b;} }
+ if(!pp){ bd=1e9; for(const b of buildings){ if(b===tallest)continue; const d=Math.hypot(b.cx,b.cz); if(d<bd){bd=d;pp=b;} } } // fallback: any near-center building
  if(pp){ pp.isObjective=true; pp.objId='power'; pp.hp*=2.0;
   pp.mesh.material=new THREE.MeshLambertMaterial({color:0x2a3d30,emissive:0x4dff88,emissiveIntensity:0.55}); }
  buildMilitaryBase();
@@ -979,6 +982,7 @@ function setupObjectives(){
 
 // --- military units (pooled by type) ---
 let militaryKills=0, threatLevel=1, threatOverride=0, milSpawnT=3.5, nukeTimer=20;
+let strafeDodges=0, strafeHits=0, tailSwats=0;
 const militaryUnits=[]; const projectiles=[];
 const unitPool={tank:[],heli:[],jet:[]};
 const projGeo=new THREE.SphereGeometry(0.5,6,5);
@@ -1209,7 +1213,10 @@ function updateMilitary(dt){
      u.m.position.x+=u.dashDX*55*dt; u.m.position.z+=u.dashDZ*55*dt;
      if(!u.dashHit){
       const ddx=u.m.position.x-gz.position.x, ddz=u.m.position.z-gz.position.z;
-      if(ddx*ddx+ddz*ddz<81){ u.dashHit=true; damageGodzilla(40); }
+      if(ddx*ddx+ddz*ddz<81){ u.dashHit=true;
+       if(leapState==='air'){ strafeDodges++; showAlert('STRAFE DODGED',700); sfxWhoosh(); } // airborne: the strafe line passes under you
+       else { strafeHits++; damageGodzilla(40); }
+      }
      }
      continue;
     }
@@ -1347,6 +1354,7 @@ function startGame(){
  for(const id of ['beambtn','tailbtn','leapbtn','spiralbtn','pulsebtn','stompbtn'])$(id).style.display='block';
  gzHP=gzHPMax; rageMode=false; lastHurtT=-99; lastHpShown=-1;
  militaryKills=0; threatLevel=1; threatOverride=0; milSpawnT=3.5;
+ strafeDodges=0; strafeHits=0; tailSwats=0;
  nukeTimer=20; milBaseDestroyed=false; nukeActive=false;
  if(nukeRing)nukeRing.visible=false;
  updateObjectiveHUD();
@@ -1643,6 +1651,19 @@ window.G={
           beamDirXZ:[Math.round(beamDirV.x/bl*100)/100,Math.round(beamDirV.z/bl*100)/100],
           yawDeg:Math.round(gz.rotation.y*180/Math.PI)};
  },
+ beamHits(){ // diagnostic: buildings currently on the beam ray (mirrors updateBeamDamage's hit test)
+  if(beamState!=='fire')return[];
+  const out=[];
+  for(let i=0;i<buildings.length;i++){ const b=buildings[i];
+   if(b.destroyed)continue;
+   const t=(b.cx-beamO.x)*beamD.x+(b.cz-beamO.z)*beamD.z;
+   if(t<0||t>beamLen)continue;
+   const px=beamO.x+beamD.x*t, pz=beamO.z+beamD.z*t;
+   const dd=Math.hypot(b.cx-px,b.cz-pz);
+   if(dd<b.radius+beamR+2.5)out.push({i:i,t:Math.round(t),dd:Math.round(dd*10)/10,hp:Math.round(b.hp),x:Math.round(b.cx),z:Math.round(b.cz)});
+  }
+  return out.sort((a,b2)=>a.t-b2.t);
+ },
  start(){startGame();},
  setEnergy(v){energy=v;updateHUD();},
  setMove(x,y){joyVec.x=x;joyVec.y=y;},
@@ -1675,6 +1696,7 @@ window.G={
  get baseHp(){return milBase&&!milBase.destroyed?milBase.hp:-1;},
  get nukeActive(){return nukeActive;},
  setHP(v){gzHP=Math.max(0,Math.min(gzHPMax,v));lastHpShown=-1;updateHUD();},
+ setPos(x,z){joyVec.x=0;joyVec.y=0;gz.position.x=x;gz.position.z=z;gz.position.y=0;moveSpeed=0;walkAmt=0;}, // teleport (test hook): zeroes movement so walk-collision can't smash buildings
  spawnUnitAt(type,x,z){return !!spawnUnit(type||'tank',x,z);},
  hurt(n){damageGodzilla(n||50);},
  nuke(){startNukeStrike();},
@@ -1689,6 +1711,11 @@ window.G={
  leaks(){let n=0;for(const l of gasLeaks)if(!l.done)n++;return n;},
  leakPositions(){return gasLeaks.filter(l=>!l.done).map(l=>[Math.round(l.x),Math.round(l.z)]);},
  unitsInfo(){return militaryUnits.filter(u=>u.active).map(u=>({type:u.type,x:Math.round(u.m.position.x),z:Math.round(u.m.position.z),hp:Math.round(u.hp),stun:Math.round((u.stunT||0)*10)/10,warn:u.warnT>0,dash:u.dashT>0}));},
+ get dodges(){return strafeDodges;},
+ get strafeHits(){return strafeHits;},
+ get tailSwats(){return tailSwats;},
+ nearProj(r){let n=0;for(const p of projectiles)if(p.active){const dx=p.mesh.position.x-gz.position.x,dz=p.mesh.position.z-gz.position.z;if(dx*dx+dz*dz<r*r)n++;}return n;},
+ buildingsInfo(){return buildings.map(b=>({x:Math.round(b.cx),z:Math.round(b.cz),hp:Math.round(b.hp),d:b.destroyed?1:0}));},
  igniteLeaks(){for(const l of gasLeaks)if(!l.done)l.fuse=0.05;},
  stunAll(){stunUnitsInRadius(gz.position.x,gz.position.z,2000,3);},
  get errors(){return window.__errors;}
