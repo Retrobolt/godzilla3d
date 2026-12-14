@@ -42,6 +42,26 @@ line-height:1.25;text-align:center;display:none;padding:0;font-family:inherit;}
 #beambtn.charge{animation:pulse .35s infinite alternate;}
 #beambtn.fire{box-shadow:0 0 46px rgba(140,220,255,.95);border-color:#fff;}
 #beambtn.cd{filter:grayscale(.85);opacity:.55;}
+.abtn{position:fixed;z-index:11;width:66px;height:66px;border-radius:50%;border:2px solid;
+font-weight:800;font-size:9px;letter-spacing:.5px;line-height:1.15;text-align:center;display:none;
+padding:0;font-family:inherit;color:#fff;}
+.abtn.off{filter:grayscale(.9);opacity:.4;}
+.abtn.ready{animation:pulse .5s infinite alternate;}
+.abtn.charge{animation:pulse .35s infinite alternate;}
+#tailbtn{right:calc(132px + env(safe-area-inset-right));bottom:calc(32px + env(safe-area-inset-bottom));
+background:radial-gradient(circle at 35% 30%,#ffcf7d,#b25a12 72%);border-color:#ffd9a0;box-shadow:0 0 14px rgba(255,150,50,.4);}
+#leapbtn{right:calc(210px + env(safe-area-inset-right));bottom:calc(32px + env(safe-area-inset-bottom));
+background:radial-gradient(circle at 35% 30%,#9fe8a0,#1d7a34 72%);border-color:#b8f0b8;box-shadow:0 0 14px rgba(80,220,120,.4);}
+#spiralbtn{right:calc(132px + env(safe-area-inset-right));bottom:calc(110px + env(safe-area-inset-bottom));
+background:radial-gradient(circle at 35% 30%,#ff9d6e,#c22e12 72%);border-color:#ffc4a0;box-shadow:0 0 14px rgba(255,80,30,.4);}
+#spiralbtn.fire{box-shadow:0 0 46px rgba(255,140,60,.95);border-color:#fff;}
+#spiralbtn.cd{filter:grayscale(.85);opacity:.55;}
+#pulsebtn{right:calc(210px + env(safe-area-inset-right));bottom:calc(110px + env(safe-area-inset-bottom));
+background:radial-gradient(circle at 35% 30%,#c9a0ff,#5a18b2 72%);border-color:#d9c0ff;box-shadow:0 0 14px rgba(150,80,255,.4);}
+#radlabel{font-size:9px;font-weight:700;letter-spacing:2px;text-align:right;opacity:.85;
+text-shadow:0 1px 4px #000;margin-top:5px;}
+#radbar{height:7px;background:rgba(20,26,42,.85);border:1px solid #39445f;border-radius:5px;overflow:hidden;margin-top:3px;}
+#radfill{height:100%;width:0%;background:linear-gradient(90deg,#7dff9e,#ffd54a,#ff5a2e);transition:width .2s;}
 @keyframes pulse{from{transform:scale(1)}to{transform:scale(1.07)}}
 .overlay{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;
 justify-content:center;text-align:center;color:#dfe7ff;background:rgba(4,7,15,.84);
@@ -63,17 +83,26 @@ box-shadow:0 0 28px rgba(80,170,255,.6);font-family:inherit;}
 <div id="joybase"><div id="joyknob"></div></div>
 <div class="hud" id="topbar">
  <div id="scorebox"><div id="score">SCORE <b id="scoreval">0</b></div><div id="time">0:00</div></div>
- <div id="devwrap"><div id="devlabel">DESTRUCTION 0%</div><div id="devbar"><div id="devfill"></div></div></div>
+ <div id="devwrap"><div id="devlabel">DESTRUCTION 0%</div><div id="devbar"><div id="devfill"></div></div>
+ <div id="radlabel">RADIATION 0%</div><div id="radbar"><div id="radfill"></div></div></div>
  <button id="mutebtn">🔊</button>
 </div>
 <button id="beambtn">ATOMIC<br>BREATH</button>
+<button id="tailbtn" class="abtn">TAIL<br>WHIP</button>
+<button id="leapbtn" class="abtn">LEAP</button>
+<button id="spiralbtn" class="abtn">SPIRAL<br>RAY</button>
+<button id="pulsebtn" class="abtn">NUCLEAR<br>PULSE</button>
 
 <div class="overlay" id="startov">
  <h1>GODZILLA</h1><h2>3D CITY RAMPAGE</h2>
- <p>🦖 Drag on the <b>left</b> side of the screen to move.<br>
- 👉 Drag on the <b>right</b> side to steer the camera.<br>
- ☢ Hit the big button for <b>ATOMIC BREATH</b> — or just smash buildings by walking into them. Run over cars for bonus points!</p>
- <p>Level every building to win. Keyboard: WASD + Space.</p>
+ <p>🦖 Drag on the <b>left</b> side to move · drag the <b>right</b> side to steer the camera.<br>
+ 💥 Walk into buildings to smash them, run over cars for bonus points.<br>
+ ☢ <b>ATOMIC BREATH</b> is free — but destroying things charges your <b>RADIATION</b> meter.</p>
+ <p>🌀 <b>TAIL WHIP</b> — spin and devastate everything around you (free)<br>
+ 🚀 <b>LEAP</b> — Hedorah-style breath-jet jump, straight from 1971!<br>
+ 🔥 <b>SPIRAL RAY</b> — red super beam, 40% radiation (King Ghidorah, 1991)<br>
+ ☢ <b>NUCLEAR PULSE</b> — obliterates the whole area, 100% radiation (first fired in Biollante, 1989!)</p>
+ <p>Keyboard: WASD move · Space breath · E tail · Q leap · R spiral · T pulse</p>
  <button class="bigbtn" id="startbtn">▶ TAP TO RAMPAGE</button>
 </div>
 <div class="overlay" id="winov" style="display:none">
@@ -189,67 +218,116 @@ for(let bx=0;bx<N;bx++)for(let bz=0;bz<N;bz++){
   m.scale.set(w,h,d); m.position.set(x,h/2,z); scene.add(m);
   buildings.push({mesh:m,cx:x,cz:z,radius:Math.max(w,d)*0.55,hp:h*1.2,destroyed:false,lastHit:-9,w,d,h});
  }
-}// ---------- Godzilla (procedural low-poly) ----------
+}// ---------- Godzilla — BioGoji (1989, Godzilla vs. Biollante) ----------
 const gz=new THREE.Group();
 gz.position.set(-HALF+3*BLOCK,0,-HALF+3*BLOCK); // spawn on a clear road intersection
 scene.add(gz);
-const skin=new THREE.MeshLambertMaterial({color:0x46523f});
-const bellyM=new THREE.MeshLambertMaterial({color:0x7d8a6a});
+const skin=new THREE.MeshLambertMaterial({color:0x4a5544}); // BioGoji gray-green, lifted for night visibility
+const bellyM=new THREE.MeshLambertMaterial({color:0x8a9672});
 const finMat=new THREE.MeshLambertMaterial({color:0x30393f,emissive:0x2288ff,emissiveIntensity:0});
+const teethM=new THREE.MeshLambertMaterial({color:0xe9e2c8});
+const clawM=new THREE.MeshLambertMaterial({color:0xd8d2b8});
 {
- const torso=new THREE.Mesh(new THREE.SphereGeometry(3,10,8),skin);
- torso.scale.set(1,1.1,1.45); torso.position.set(0,7.6,-0.4); gz.add(torso);
- const chest=new THREE.Mesh(new THREE.SphereGeometry(2.4,10,8),bellyM);
- chest.scale.set(0.9,1,1); chest.position.set(0,6.6,1.6); gz.add(chest);
- const hips=new THREE.Mesh(new THREE.SphereGeometry(2.5,10,8),skin);
- hips.scale.set(1,0.95,1.1); hips.position.set(0,6.2,-2.6); gz.add(hips);
+ // triangular build: broad muscular chest tapering to the hips (BioGoji)
+ const chest=new THREE.Mesh(new THREE.SphereGeometry(3.1,10,8),skin);
+ chest.scale.set(1.0,1.0,1.28); chest.position.set(0,8.3,0.4); gz.add(chest);
+ const belly=new THREE.Mesh(new THREE.SphereGeometry(2.3,10,8),bellyM);
+ belly.scale.set(0.92,0.95,1.05); belly.position.set(0,6.2,1.3); gz.add(belly);
+ const hips=new THREE.Mesh(new THREE.SphereGeometry(2.2,10,8),skin);
+ hips.scale.set(1,0.95,1.15); hips.position.set(0,6.4,-2.4); gz.add(hips);
+ // pronounced shoulder + back musculature
+ const shL=new THREE.Mesh(new THREE.SphereGeometry(1.25,8,6),skin);
+ shL.scale.set(1,0.9,1.1); shL.position.set(2.5,9.0,0.8); gz.add(shL);
+ const shR=shL.clone(); shR.position.x=-2.5; gz.add(shR);
+ const backM=new THREE.Mesh(new THREE.SphereGeometry(1.6,8,6),skin);
+ backM.scale.set(1.1,0.8,1.4); backM.position.set(0,9.2,-1.2); gz.add(backM);
+ // long neck — smaller head set higher (BioGoji)
+ const neck=new THREE.Mesh(new THREE.CylinderGeometry(0.95,1.3,2.8,8),skin);
+ neck.position.set(0,10.3,1.7); neck.rotation.x=0.5; gz.add(neck);
  // head
- const head=new THREE.Group(); head.position.set(0,9.3,2.8); gz.add(head);
- const skull=new THREE.Mesh(new THREE.SphereGeometry(1.7,10,8),skin);
- skull.scale.set(0.85,0.8,1.25); head.add(skull);
- const snout=new THREE.Mesh(new THREE.BoxGeometry(1.9,1.1,2.2),skin);
- snout.position.set(0,-0.25,1.9); head.add(snout);
- const jaw=new THREE.Group(); jaw.position.set(0,-0.7,0.6); head.add(jaw);
- const jawM=new THREE.Mesh(new THREE.BoxGeometry(1.7,0.7,2.6),bellyM);
- jawM.position.set(0,-0.1,1.2); jaw.add(jawM);
- const eyeG=new THREE.SphereGeometry(0.22,6,6), eyeM=new THREE.MeshBasicMaterial({color:0xffa726});
- const e1=new THREE.Mesh(eyeG,eyeM); e1.position.set(0.75,0.25,1.35); head.add(e1);
- const e2=e1.clone(); e2.position.x=-0.75; head.add(e2);
- const brow=new THREE.Mesh(new THREE.BoxGeometry(1.8,0.35,0.9),skin); brow.position.set(0,0.62,1.3); head.add(brow);
- // legs
+ const head=new THREE.Group(); head.position.set(0,11.6,2.7); gz.add(head);
+ const skull=new THREE.Mesh(new THREE.SphereGeometry(1.35,10,8),skin);
+ skull.scale.set(0.82,0.78,1.18); head.add(skull);
+ // crest — grew pronounced as the film progressed
+ const crest=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.5,1.5),skin);
+ crest.position.set(0,0.72,0.1); head.add(crest);
+ // straighter snout + feline upper lip
+ const snout=new THREE.Mesh(new THREE.BoxGeometry(1.55,0.95,1.95),skin);
+ snout.position.set(0,-0.18,1.5); head.add(snout);
+ const lipL=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.42,1.5),skin);
+ lipL.position.set(0.55,-0.42,1.55); lipL.rotation.z=-0.18; head.add(lipL);
+ const lipR=lipL.clone(); lipR.position.x=-0.55; lipR.rotation.z=0.18; head.add(lipR);
+ // jaw
+ const jaw=new THREE.Group(); jaw.position.set(0,-0.62,0.45); head.add(jaw);
+ const jawM=new THREE.Mesh(new THREE.BoxGeometry(1.35,0.62,2.15),bellyM);
+ jawM.position.set(0,-0.12,1.05); jaw.add(jawM);
+ // multiple rows of shark-like teeth + fangs (1984 feature, kept)
+ const toothG=new THREE.ConeGeometry(0.09,0.34,4);
+ for(let i=0;i<4;i++){
+  const t=new THREE.Mesh(toothG,teethM); t.position.set(0.5-i*0.03,-0.55,1.0+i*0.42); t.rotation.x=Math.PI; head.add(t);
+  const t2=new THREE.Mesh(toothG,teethM); t2.position.set(-0.5+i*0.03,-0.55,1.0+i*0.42); t2.rotation.x=Math.PI; head.add(t2);
+  const t3=new THREE.Mesh(toothG,teethM); t3.position.set(0.42-i*0.02,0.16,0.55+i*0.4); jaw.add(t3);
+  const t4=t3.clone(); t4.position.x=-0.42+i*0.02; jaw.add(t4);
+ }
+ const fangG=new THREE.ConeGeometry(0.13,0.5,4);
+ const f1=new THREE.Mesh(fangG,teethM); f1.position.set(0.58,-0.6,2.05); f1.rotation.x=Math.PI; head.add(f1);
+ const f2=f1.clone(); f2.position.x=-0.58; head.add(f2);
+ // eyes: large brown irises filling the sockets, almost no white (BioGoji)
+ const socketM=new THREE.MeshLambertMaterial({color:0x14100c});
+ const s1=new THREE.Mesh(new THREE.SphereGeometry(0.3,8,6),socketM); s1.position.set(0.62,0.3,1.0); head.add(s1);
+ const s2=s1.clone(); s2.position.x=-0.62; head.add(s2);
+ const irisM=new THREE.MeshBasicMaterial({color:0xb47a1e});
+ const i1=new THREE.Mesh(new THREE.SphereGeometry(0.22,8,6),irisM); i1.position.set(0.66,0.3,1.16); head.add(i1);
+ const i2=i1.clone(); i2.position.x=-0.66; head.add(i2);
+ // brow ridge — fierce expression
+ const brow=new THREE.Mesh(new THREE.BoxGeometry(1.7,0.34,0.85),skin);
+ brow.position.set(0,0.66,1.0); brow.rotation.x=0.25; head.add(brow);
+ // small ears (kept from 1984)
+ const e1=new THREE.Mesh(new THREE.SphereGeometry(0.22,6,5),skin);
+ e1.scale.set(0.6,1,0.8); e1.position.set(1.02,0.25,0.1); head.add(e1);
+ const e2=e1.clone(); e2.position.x=-1.02; head.add(e2);
+ // legs — stocky & thick (1962-style recall), four-toed feet with claws
  function leg(sx){
-  const L=new THREE.Group(); L.position.set(sx*1.9,5.6,-1.2);
-  const thigh=new THREE.Mesh(new THREE.CylinderGeometry(1.15,0.75,5.0,8),skin);
-  thigh.position.y=-2.3; L.add(thigh);
-  const foot=new THREE.Mesh(new THREE.BoxGeometry(1.7,0.8,2.8),skin);
-  foot.position.set(0,-5.2,0.5); L.add(foot);
+  const L=new THREE.Group(); L.position.set(sx*2.05,5.3,-1.0);
+  const thigh=new THREE.Mesh(new THREE.CylinderGeometry(1.35,0.85,4.6,8),skin);
+  thigh.position.y=-2.1; L.add(thigh);
+  const foot=new THREE.Mesh(new THREE.BoxGeometry(1.9,0.85,2.5),skin);
+  foot.position.set(0,-4.85,0.45); L.add(foot);
+  const toeG=new THREE.BoxGeometry(0.34,0.32,0.95), clawG=new THREE.ConeGeometry(0.12,0.4,4);
+  for(let i=0;i<4;i++){ const tx=-0.63+i*0.42;
+   const toe=new THREE.Mesh(toeG,skin); toe.position.set(tx,-4.95,1.85); L.add(toe);
+   const cl=new THREE.Mesh(clawG,clawM); cl.position.set(tx,-4.9,2.4); cl.rotation.x=Math.PI/2; L.add(cl); }
   gz.add(L); return L;
  }
  var legL=leg(1), legR=leg(-1);
- // arms
+ // arms — short, clawed
  function arm(sx){
-  const A=new THREE.Group(); A.position.set(sx*2.2,7.6,1.4);
-  const a=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.35,2.4,6),skin);
-  a.position.set(sx*0.3,-1,0.4); a.rotation.x=0.5; A.add(a); gz.add(A); return A;
+  const A=new THREE.Group(); A.position.set(sx*2.8,8.3,1.3);
+  const a=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.32,2.1,6),skin);
+  a.position.set(sx*0.25,-0.95,0.3); a.rotation.x=0.5; A.add(a);
+  const clawG=new THREE.ConeGeometry(0.11,0.42,4);
+  for(let i=0;i<3;i++){ const c=new THREE.Mesh(clawG,clawM);
+   c.position.set(sx*0.25+(i-1)*0.22,-1.95,0.8); c.rotation.x=Math.PI/2.4; A.add(c); }
+  gz.add(A); return A;
  }
  var armL=arm(1), armR=arm(-1);
- // tail chain
+ // tail — shorter than the previous suit, held higher, smooth underside
  var tailSegs=[];
  (function buildTail(parent,x,y,z,r){
   const seg=new THREE.Group(); seg.position.set(x,y,z); parent.add(seg);
   const m=new THREE.Mesh(new THREE.SphereGeometry(r,8,6),skin);
-  m.scale.set(0.85,0.9,1.5); m.position.z=-r*0.9; seg.add(m);
+  m.scale.set(0.9,0.92,1.5); m.position.z=-r*0.9; seg.add(m);
   tailSegs.push(seg);
-  if(r>0.55) buildTail(seg,0,-r*0.18,-r*1.7,r*0.62);
- })(gz,0,6.3,-4.0,1.8);
- // dorsal fins
+  if(r>0.65) buildTail(seg,0,-r*0.12,-r*1.6,r*0.6);
+ })(gz,0,6.7,-3.6,1.7);
+ // dorsal plates — BioGoji: fewer of them, LARGEST AT SHOULDER LEVEL
  const finGeo=new THREE.ConeGeometry(1,1,4);
- const finSpots=[[0,10.4,1.4,0.9],[0,10.8,0.2,1.3],[0,10.5,-1.2,1.6],[0,9.6,-2.6,1.3],[0,8.6,-4.0,1.0],[0,7.6,-5.4,0.8],[0,6.9,-6.8,0.6]];
+ const finSpots=[[0,10.4,0.4,1.9],[0,10.2,-1.0,1.5],[0,9.6,-2.5,1.15],[0,8.4,-3.4,0.9],[0,7.6,-4.6,0.68],[0,6.8,-5.8,0.5]];
  for(const fs of finSpots){ const f=new THREE.Mesh(finGeo,finMat);
-  f.position.set(fs[0],fs[1]+fs[3]*1.3,fs[2]); f.scale.set(fs[3]*0.9,fs[3]*2.6,fs[3]*0.3);
-  f.rotation.x=-0.28; gz.add(f); }
+  f.position.set(fs[0],fs[1]+fs[3]*1.25,fs[2]); f.scale.set(fs[3]*1.05,fs[3]*2.3,fs[3]*0.32);
+  f.rotation.x=-0.26; gz.add(f); }
  // muzzle reference point (beam origin)
- var muzzle=new THREE.Object3D(); muzzle.position.set(0,-0.3,3.2); head.add(muzzle);
+ var muzzle=new THREE.Object3D(); muzzle.position.set(0,-0.25,2.75); head.add(muzzle);
 }
 // blob shadow
 const blob=new THREE.Mesh(new THREE.CircleGeometry(5.2,20),
@@ -282,7 +360,7 @@ for(let i=0;i<36;i++){
 }
 function flattenCar(c){
  c.flat=true; c.m.scale.y=0.12; c.m.position.y=0.16;
- score+=25; updateHUD(); spawnDebrisAt(c.m.position.x,c.m.position.z,3,0.7);
+ score+=25; addEnergy(1.5); updateHUD(); spawnDebrisAt(c.m.position.x,c.m.position.z,3,0.7);
 }
 
 // ---------- debris + smoke pools ----------
@@ -419,12 +497,20 @@ dom.addEventListener('pointercancel',endPointer);
 addEventListener('keydown',e=>{
  keys[e.code]=true;
  if(e.code==='Space'){e.preventDefault();beamPress();}
+ if(e.code==='KeyE')tailPress();
+ if(e.code==='KeyQ')leapPress();
+ if(e.code==='KeyR')beamPress('spiral');
+ if(e.code==='KeyT')pulsePress();
  if(e.code==='Enter'&&state==='menu')startGame();
 });
 addEventListener('keyup',e=>{keys[e.code]=false;});
 addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('gesturestart',e=>e.preventDefault());
 $('beambtn').addEventListener('pointerdown',e=>{e.stopPropagation();beamPress();});
+$('tailbtn').addEventListener('pointerdown',e=>{e.stopPropagation();tailPress();});
+$('leapbtn').addEventListener('pointerdown',e=>{e.stopPropagation();leapPress();});
+$('spiralbtn').addEventListener('pointerdown',e=>{e.stopPropagation();beamPress('spiral');});
+$('pulsebtn').addEventListener('pointerdown',e=>{e.stopPropagation();pulsePress();});
 $('mutebtn').addEventListener('pointerdown',e=>{e.stopPropagation();toggleMute();});
 $('startbtn').addEventListener('pointerdown',e=>{e.stopPropagation();startGame();});
 $('againbtn').addEventListener('pointerdown',e=>{e.stopPropagation();location.reload();});
@@ -432,51 +518,72 @@ addEventListener('pointerdown',function initOnce(){ initAudio(); removeEventList
 let state='menu', score=0, elapsed=0, gameT=0, shake=0, destroyedCount=0;
 const collapsing=[]; const rubble=[];
 
-// ---------- atomic breath beam ----------
-const BEAM_LEN=210, CHARGE_T=0.45, FIRE_T=1.5, CD_T=0.9;
-let beamState='idle', chargeT=0, fireT=0, cdT=0;
+// ---------- atomic breath / spiral heat ray ----------
+const BEAM_PARAMS={
+ atomic:{len:210,dmg:58,r:1.1,core:0xcfeeff,glow:0x3399ff,light:0x66aaff,charge:0.45,fire:1.5,cd:0.9},
+ spiral:{len:290,dmg:130,r:1.9,core:0xffe9c4,glow:0xff4400,light:0xff7733,charge:0.6,fire:1.8,cd:1.2}};
+let beamState='idle', chargeT=0, fireT=0, cdT=0, beamKind='atomic', beamLen=210, beamDmg=58, beamBtnEl=null;
 const beamO=new THREE.Vector3(), beamD=new THREE.Vector3();
 const beamGroup=new THREE.Group(); beamGroup.visible=false; scene.add(beamGroup);
 const beamCore=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1,10,1,true),
  new THREE.MeshBasicMaterial({color:0xcfeeff,transparent:true,opacity:0.9,blending:THREE.AdditiveBlending,depthWrite:false}));
-beamCore.rotation.x=Math.PI/2; beamCore.position.z=BEAM_LEN/2; beamGroup.add(beamCore);
+beamCore.rotation.x=Math.PI/2; beamCore.position.z=105; beamGroup.add(beamCore);
 const beamGlow=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1,10,1,true),
  new THREE.MeshBasicMaterial({color:0x3399ff,transparent:true,opacity:0.3,blending:THREE.AdditiveBlending,depthWrite:false}));
-beamGlow.rotation.x=Math.PI/2; beamGlow.position.z=BEAM_LEN/2; beamGroup.add(beamGlow);
+beamGlow.rotation.x=Math.PI/2; beamGlow.position.z=105; beamGroup.add(beamGlow);
 const beamLight=new THREE.PointLight(0x66aaff,0,90); scene.add(beamLight);
+// spiral energy ribbon (King Ghidorah 1991: beam wrapped in a spiral)
+const spiralWrap=new THREE.Group(); spiralWrap.visible=false; beamGroup.add(spiralWrap);
+{ const sg=new THREE.SphereGeometry(0.5,6,5);
+  const sm=new THREE.MeshBasicMaterial({color:0xffb347,transparent:true,opacity:0.9,blending:THREE.AdditiveBlending,depthWrite:false});
+  for(let i=0;i<18;i++)spiralWrap.add(new THREE.Mesh(sg,sm)); }
+function layoutSpiral(){ const kids=spiralWrap.children;
+ for(let i=0;i<kids.length;i++){ const a=i*1.13;
+  kids[i].position.set(Math.cos(a)*2.4,Math.sin(a)*2.4,(i+0.5)/kids.length*beamLen); } }
 
-function beamPress(){
- if(state!=='play'||beamState!=='idle')return;
- beamState='charge'; chargeT=CHARGE_T;
- $('beambtn').classList.add('charge');
- sfxCharge();
+function beamPress(kind){
+ if(state!=='play'||beamState!=='idle'||leapState!=='idle'||pulseState!=='idle'||tailState!=='idle')return;
+ kind=kind||'atomic';
+ if(kind==='spiral'){ if(energy<SPIRAL_COST)return; energy-=SPIRAL_COST; updateHUD(); }
+ beamKind=kind; const P=BEAM_PARAMS[kind];
+ beamState='charge'; chargeT=P.charge;
+ beamBtnEl=(kind==='spiral')?$('spiralbtn'):$('beambtn');
+ beamBtnEl.classList.add('charge');
+ if(kind==='spiral')sfxSpiralCharge(); else sfxCharge();
 }
 function startFire(){
- beamState='fire'; fireT=FIRE_T;
- $('beambtn').classList.remove('charge'); $('beambtn').classList.add('fire');
+ const P=BEAM_PARAMS[beamKind];
+ beamState='fire'; fireT=P.fire; beamLen=P.len; beamDmg=P.dmg;
+ beamBtnEl.classList.remove('charge'); beamBtnEl.classList.add('fire');
  // snap to camera direction so the beam hits what the player looks at
  const s=Math.sin(camYaw), c=Math.cos(camYaw);
  targetYaw=Math.atan2(-s,-c); gz.rotation.y=targetYaw;
  beamD.set(-s,0,-c);
  muzzle.getWorldPosition(beamO);
- beamGroup.visible=true; beamLight.intensity=3;
+ beamCore.position.z=beamLen/2; beamGlow.position.z=beamLen/2;
+ beamGroup.visible=true; beamLight.intensity=3; beamLight.color.setHex(P.light);
+ beamCore.material.color.setHex(P.core); beamGlow.material.color.setHex(P.glow);
+ finMat.emissive.setHex(beamKind==='spiral'?0xff5522:0x2288ff);
+ spiralWrap.visible=(beamKind==='spiral'); if(spiralWrap.visible)layoutSpiral();
  startBeamHum();
 }
 function endFire(){
- beamState='cd'; cdT=CD_T;
- $('beambtn').classList.remove('fire'); $('beambtn').classList.add('cd');
- beamGroup.visible=false; beamLight.intensity=0;
+ const P=BEAM_PARAMS[beamKind];
+ beamState='cd'; cdT=P.cd;
+ beamBtnEl.classList.remove('fire'); beamBtnEl.classList.add('cd');
+ beamGroup.visible=false; spiralWrap.visible=false; beamLight.intensity=0;
  stopBeamHum();
 }
 function updateBeamDamage(dt){
+ const br=BEAM_PARAMS[beamKind].r;
  for(const b of buildings){
   if(b.destroyed)continue;
   const t=(b.cx-beamO.x)*beamD.x+(b.cz-beamO.z)*beamD.z;
-  if(t<0||t>BEAM_LEN)continue;
+  if(t<0||t>beamLen)continue;
   const px=beamO.x+beamD.x*t, pz=beamO.z+beamD.z*t;
   const dd=Math.hypot(b.cx-px,b.cz-pz);
-  if(dd<b.radius+3.5){
-   b.hp-=58*dt;
+  if(dd<b.radius+br+2.5){
+   b.hp-=beamDmg*dt;
    if(Math.random()<dt*6)spawnDebrisAt(px,pz,1,0.5);
    if(b.hp<=0)destroyBuilding(b);
   }
@@ -484,17 +591,147 @@ function updateBeamDamage(dt){
  for(const c of cars){
   if(c.flat)continue;
   const t=(c.m.position.x-beamO.x)*beamD.x+(c.m.position.z-beamO.z)*beamD.z;
-  if(t<0||t>BEAM_LEN)continue;
+  if(t<0||t>beamLen)continue;
   const px=beamO.x+beamD.x*t, pz=beamO.z+beamD.z*t;
   if(Math.hypot(c.m.position.x-px,c.m.position.z-pz)<3)flattenCar(c);
  }
 }
+
+// ---------- radiation energy (charged by destruction) ----------
+const SPIRAL_COST=40;
+let energy=0;
+function addEnergy(n){ energy=Math.min(100,energy+n); }
+
+// ---------- shockwave rings ----------
+const ringPool=[]; const rings=[];
+{ const rg=new THREE.RingGeometry(0.8,1,48);
+ for(let i=0;i<4;i++){ const m=new THREE.Mesh(rg,new THREE.MeshBasicMaterial({color:0xbfe0ff,transparent:true,opacity:0,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false}));
+  m.rotation.x=-Math.PI/2; m.visible=false; m.position.y=0.6; scene.add(m); ringPool.push(m); } }
+function spawnRing(x,z,R,dur,color){
+ let m=null; for(const r2 of ringPool)if(!r2.visible){m=r2;break;}
+ if(!m)return;
+ m.visible=true; m.material.color.setHex(color); m.material.opacity=0.9;
+ m.position.set(x,0.6,z); m.scale.set(1,1,1);
+ rings.push({m,t:0,dur,R});
+}
+function updateRings(dt){
+ for(let i=rings.length-1;i>=0;i--){ const r=rings[i]; r.t+=dt; const k=r.t/r.dur;
+  if(k>=1){ r.m.visible=false; rings.splice(i,1); continue; }
+  const s=1+k*r.R; r.m.scale.set(s,s,1); r.m.material.opacity=0.9*(1-k); }
+}
+
+// ---------- tail whip (spin attack) ----------
+let tailState='idle', tailT=0, tailCD=0;
+const TAIL_DUR=0.5, TAIL_CD=2.0, TAIL_R=27, TAIL_DMG=95;
+function tailPress(){
+ if(state!=='play'||tailState!=='idle'||tailCD>0||beamState!=='idle'||leapState!=='idle'||pulseState!=='idle')return;
+ tailState='spin'; tailT=TAIL_DUR;
+ for(const b of buildings){ if(b.destroyed)continue;
+  const dx=b.cx-gz.position.x, dz=b.cz-gz.position.z;
+  if(dx*dx+dz*dz<TAIL_R*TAIL_R){ b.hp-=TAIL_DMG;
+   if(b.hp<=0)destroyBuilding(b); else {b.lastHit=gameT; spawnDebrisAt(b.cx,b.cz,3,0.7);} } }
+ for(const c of cars){ if(c.flat)continue;
+  const dx=c.m.position.x-gz.position.x, dz=c.m.position.z-gz.position.z;
+  if(dx*dx+dz*dz<TAIL_R*TAIL_R)flattenCar(c); }
+ shake=Math.min(shake+0.5,1.2); sfxWhoosh();
+}
+
+// ---------- breath leap (Godzilla vs. Hedorah 1971: jet-powered flight) ----------
+let leapState='idle', leapH=0, leapVY=0, leapCD=0, leapDX=0, leapDZ=0;
+const LEAP_VY=23, LEAP_G=21, LEAP_FWD=24, LEAP_CD=1.1, LEAP_R=27;
+const leapJet=new THREE.Mesh(new THREE.ConeGeometry(0.9,3.4,8),
+ new THREE.MeshBasicMaterial({color:0x9fd4ff,transparent:true,opacity:0.8,blending:THREE.AdditiveBlending,depthWrite:false}));
+leapJet.rotation.x=Math.PI; leapJet.visible=false; gz.add(leapJet);
+function leapPress(){
+ if(state!=='play'||leapState!=='idle'||leapCD>0||beamState!=='idle'||pulseState!=='idle'||tailState!=='idle')return;
+ leapState='air'; leapVY=LEAP_VY; leapH=0.01;
+ leapDX=Math.sin(gz.rotation.y); leapDZ=Math.cos(gz.rotation.y);
+ leapJet.position.set(0,2.2,0);
+ leapJet.visible=true; sfxJet();
+ finMat.emissive.setHex(0x2288ff); finMat.emissiveIntensity=1.2;
+}
+function leapLand(){
+ leapState='idle'; leapH=0; leapCD=LEAP_CD; gz.position.y=0;
+ leapJet.visible=false;
+ spawnRing(gz.position.x,gz.position.z,LEAP_R,0.55,0x9fd4ff);
+ for(const b of buildings){ if(b.destroyed)continue;
+  const dx=b.cx-gz.position.x, dz=b.cz-gz.position.z;
+  if(dx*dx+dz*dz<LEAP_R*LEAP_R){ b.hp-=70; if(b.hp<=0)destroyBuilding(b); } }
+ for(const c of cars){ if(c.flat)continue;
+  const dx=c.m.position.x-gz.position.x, dz=c.m.position.z-gz.position.z;
+  if(dx*dx+dz*dz<LEAP_R*LEAP_R)flattenCar(c); }
+ spawnDebrisAt(gz.position.x,gz.position.z,10,0.9);
+ shake=Math.min(shake+0.7,1.3); sfxThud(); sfxBoom();
+ addEnergy(2);
+}
+
+// ---------- nuclear pulse (first fired: Godzilla vs. Biollante, 1989) ----------
+let pulseState='idle', pulseT=0, burningT=0;
+const PULSE_CHARGE=1.3, PULSE_R=85;
+const pulseLight=new THREE.PointLight(0xbfe0ff,0,320); scene.add(pulseLight);
+function pulsePress(){
+ if(state!=='play'||pulseState!=='idle'||energy<100||beamState!=='idle'||leapState!=='idle'||tailState!=='idle')return;
+ energy-=100; updateHUD();
+ pulseState='charge'; pulseT=PULSE_CHARGE; sfxPulseCharge();
+}
+function setBurn(v){ skin.emissive.setHex(0xff3300); skin.emissiveIntensity=v;
+ bellyM.emissive.setHex(0xff3300); bellyM.emissiveIntensity=v*0.8; }
+function pulseRelease(){
+ pulseState='release'; pulseT=0.45;
+ spawnRing(gz.position.x,gz.position.z,PULSE_R,0.9,0xcfe6ff);
+ spawnRing(gz.position.x,gz.position.z,PULSE_R*0.55,0.6,0xffa050);
+ pulseLight.position.set(gz.position.x,gz.position.y+10,gz.position.z); pulseLight.intensity=10;
+ shake=1.5; sfxPulseBoom();
+ burningT=3.5;
+ spawnDebrisAt(gz.position.x,gz.position.z,18,1.1);
+ for(const b of buildings){ if(b.destroyed)continue;
+  const dx=b.cx-gz.position.x, dz=b.cz-gz.position.z;
+  if(dx*dx+dz*dz<PULSE_R*PULSE_R)destroyBuilding(b); }
+ for(const c of cars){ if(c.flat)continue;
+  const dx=c.m.position.x-gz.position.x, dz=c.m.position.z-gz.position.z;
+  if(dx*dx+dz*dz<PULSE_R*PULSE_R)flattenCar(c); }
+}
+function syncButtons(){
+ const busy=beamState!=='idle'||pulseState!=='idle'||leapState!=='idle'||tailState!=='idle';
+ const sp=$('spiralbtn'), pu=$('pulsebtn'), ta=$('tailbtn'), le=$('leapbtn');
+ const spBusy=beamBtnEl===sp;
+ sp.classList.toggle('off',!spBusy&&(energy<SPIRAL_COST||busy));
+ sp.classList.toggle('ready',!spBusy&&energy>=SPIRAL_COST&&beamState==='idle');
+ pu.classList.toggle('off',energy<100||busy);
+ pu.classList.toggle('ready',energy>=100&&!busy);
+ ta.classList.toggle('off',tailCD>0||busy);
+ le.classList.toggle('off',leapState!=='idle'||leapCD>0||busy);
+}
+
+// ---------- extra SFX ----------
+function sfxWhoosh(){ if(!AC)return; const t=AC.currentTime;
+ const n=AC.createBufferSource(); n.buffer=noiseBuf; const f=AC.createBiquadFilter(); f.type='bandpass'; f.Q.value=1.2;
+ f.frequency.setValueAtTime(300,t); f.frequency.exponentialRampToValueAtTime(1600,t+0.28);
+ const g=AC.createGain(); env(g,t,0.03,0.5,0.3); n.connect(f); f.connect(g); g.connect(master); n.start(t); n.stop(t+0.4); }
+function sfxJet(){ if(!AC)return; const t=AC.currentTime;
+ const n=AC.createBufferSource(); n.buffer=noiseBuf; const f=AC.createBiquadFilter(); f.type='lowpass';
+ f.frequency.setValueAtTime(900,t); f.frequency.exponentialRampToValueAtTime(240,t+0.5);
+ const g=AC.createGain(); env(g,t,0.04,0.4,0.55); n.connect(f); f.connect(g); g.connect(master); n.start(t); n.stop(t+0.65); }
+function sfxSpiralCharge(){ if(!AC)return; const t=AC.currentTime;
+ const o=AC.createOscillator(); o.type='sawtooth'; o.frequency.setValueAtTime(120,t); o.frequency.exponentialRampToValueAtTime(900,t+0.55);
+ const g=AC.createGain(); env(g,t,0.05,0.14,0.5); o.connect(g); g.connect(master); o.start(t); o.stop(t+0.6); }
+function sfxPulseCharge(){ if(!AC)return; const t=AC.currentTime;
+ const o=AC.createOscillator(); o.type='sine'; o.frequency.setValueAtTime(38,t); o.frequency.exponentialRampToValueAtTime(220,t+1.25);
+ const g=AC.createGain(); env(g,t,0.1,0.3,1.3); o.connect(g); g.connect(master); o.start(t); o.stop(t+1.4);
+ const n=AC.createBufferSource(); n.buffer=noiseBuf; const f=AC.createBiquadFilter(); f.type='highpass'; f.frequency.value=600;
+ const ng=AC.createGain(); env(ng,t,0.3,0.12,1.0); n.connect(f); f.connect(ng); ng.connect(master); n.start(t); n.stop(t+1.35); }
+function sfxPulseBoom(){ if(!AC)return; sfxBoom(); const t=AC.currentTime;
+ const o=AC.createOscillator(); o.type='sine'; o.frequency.setValueAtTime(120,t); o.frequency.exponentialRampToValueAtTime(20,t+1.4);
+ const g=AC.createGain(); env(g,t,0.02,0.9,1.5); o.connect(g); g.connect(master); o.start(t); o.stop(t+1.7);
+ const n=AC.createBufferSource(); n.buffer=noiseBuf; const f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=700;
+ const ng=AC.createGain(); env(ng,t,0.02,0.6,1.4); n.connect(f); f.connect(ng); ng.connect(master); n.start(t); n.stop(t+1.6); }
 
 // ---------- destruction ----------
 function destroyBuilding(b,quiet){
  if(b.destroyed)return;
  b.destroyed=true; destroyedCount++;
  score+=Math.round(b.h*10);
+ addEnergy(7);
  collapsing.push({m:b.mesh,t:0,h:b.h,w:b.w,d:b.d,rx:(Math.random()-0.5)*0.3,rz:(Math.random()-0.5)*0.3,ry:Math.random()*Math.PI});
  spawnDebrisBuilding(b); spawnSmokeBuilding(b);
  if(!quiet){ shake=Math.min(shake+0.5,1.2); sfxBoom(); }
@@ -509,17 +746,19 @@ function updateHUD(){
  const pct=Math.round(destroyedCount/buildings.length*100);
  $('devlabel').textContent='DESTRUCTION '+pct+'%';
  $('devfill').style.width=pct+'%';
+ $('radlabel').textContent='RADIATION '+Math.round(energy)+'%';
+ $('radfill').style.width=energy+'%';
 }
 function startGame(){
  if(state!=='menu')return;
  state='play';
  $('startov').style.display='none';
- $('beambtn').style.display='block';
+ for(const id of ['beambtn','tailbtn','leapbtn','spiralbtn','pulsebtn'])$(id).style.display='block';
  initAudio(); sfxRoar();
 }
 function win(){
  state='won';
- $('beambtn').style.display='none'; hideJoy();
+ for(const id of ['beambtn','tailbtn','leapbtn','spiralbtn','pulsebtn'])$(id).style.display='none'; hideJoy();
  $('winstats').innerHTML='Score: <b>'+score+'</b><br>Buildings leveled: <b>'+destroyedCount+'</b><br>Time: <b>'+fmtTime(elapsed)+'</b>';
  $('winov').style.display='flex';
  sfxRoar();
@@ -528,7 +767,7 @@ function win(){
 // ---------- camera ----------
 const CAM_DIST=30, camDesired=new THREE.Vector3();
 function updateCamera(dt){
- const tx=gz.position.x, ty=gz.position.y+9.5, tz=gz.position.z;
+ const tx=gz.position.x, ty=gz.position.y+10.5, tz=gz.position.z;
  const cp=Math.cos(camPitch), sp2=Math.sin(camPitch);
  camDesired.set(tx+Math.sin(camYaw)*cp*CAM_DIST, Math.max(3,ty+sp2*CAM_DIST+4), tz+Math.cos(camYaw)*cp*CAM_DIST);
  camera.position.lerp(camDesired,1-Math.exp(-6*dt));
@@ -552,7 +791,8 @@ function update(dt){
  if(keys['KeyA']||keys['ArrowLeft'])mx-=1;
  const ml=Math.hypot(mx,my);
  if(ml>1){mx/=ml;my/=ml;}
- const moving=ml>0.12;
+ const airborne=(leapState==='air');
+ const moving=ml>0.12&&!airborne&&tailState==='idle';
  if(moving){
   const s=Math.sin(camYaw), c=Math.cos(camYaw);
   const wx=c*mx-s*my, wz=-s*mx-c*my;
@@ -564,10 +804,12 @@ function update(dt){
   gz.position.z=Math.max(-HALF-30,Math.min(HALF+30,gz.position.z));
   moveSpeed=SPEED;
  }else moveSpeed=0;
- // smooth turn
- let dyaw=targetYaw-gz.rotation.y;
- dyaw=Math.atan2(Math.sin(dyaw),Math.cos(dyaw));
- gz.rotation.y+=dyaw*Math.min(1,dt*7);
+ // smooth turn (tail spin owns the rotation while whipping)
+ if(tailState!=='spin'){
+  let dyaw=targetYaw-gz.rotation.y;
+  dyaw=Math.atan2(Math.sin(dyaw),Math.cos(dyaw));
+  gz.rotation.y+=dyaw*Math.min(1,dt*7);
+ }
  // walk animation
  walkAmt+=((moving?1:0)-walkAmt)*Math.min(1,dt*6);
  phase+=dt*9*walkAmt;
@@ -575,12 +817,34 @@ function update(dt){
  legR.rotation.x=-Math.sin(phase)*0.5*walkAmt;
  armL.rotation.x=Math.sin(phase+Math.PI)*0.2*walkAmt;
  armR.rotation.x=-Math.sin(phase+Math.PI)*0.2*walkAmt;
- gz.position.y=Math.abs(Math.sin(phase))*0.3*walkAmt;
+ if(leapState!=='air')gz.position.y=Math.abs(Math.sin(phase))*0.3*walkAmt;
  for(let i=0;i<tailSegs.length;i++)tailSegs[i].rotation.y=Math.sin(gameT*2.2-i*0.7)*0.16*(0.4+i*0.25);
+ // tail whip spin
+ if(tailState==='spin'){
+  gz.rotation.y+=dt*14;
+  for(let i=0;i<tailSegs.length;i++)tailSegs[i].rotation.y=Math.sin(gameT*30-i*0.9)*0.5;
+ }
+ // breath leap (1971 Hedorah: jet-powered flight)
+ if(leapState==='air'){
+  leapVY-=LEAP_G*dt; leapH+=leapVY*dt;
+  if(leapH<=0){leapH=0;leapLand();}
+  else{
+   gz.position.x+=leapDX*LEAP_FWD*dt;
+   gz.position.z+=leapDZ*LEAP_FWD*dt;
+   gz.position.x=Math.max(-HALF-30,Math.min(HALF+30,gz.position.x));
+   gz.position.z=Math.max(-HALF-30,Math.min(HALF+30,gz.position.z));
+   gz.position.y=leapH;
+   leapJet.scale.setScalar(0.8+Math.random()*0.5);
+   legL.rotation.x=0.5; legR.rotation.x=-0.2;
+  }
+ }else if(leapCD>0)leapCD-=dt;
  blob.position.set(gz.position.x,0.06,gz.position.z);
+ blob.scale.setScalar(Math.max(0.45,1-leapH/45));
  // beam state machine
  if(beamState==='charge'){
-  chargeT-=dt; finMat.emissiveIntensity=1.4*(1-chargeT/CHARGE_T);
+  const chg=BEAM_PARAMS[beamKind].charge;
+  chargeT-=dt; finMat.emissiveIntensity=1.4*(1-chargeT/chg);
+  muzzleGlow.scale.setScalar(2.2+(1-chargeT/chg)*2.5);
   if(chargeT<=0)startFire();
  }else if(beamState==='fire'){
   fireT-=dt; finMat.emissiveIntensity=1.6;
@@ -588,24 +852,49 @@ function update(dt){
   beamD.set(Math.sin(gz.rotation.y),0,Math.cos(gz.rotation.y));
   muzzle.getWorldPosition(beamO);
   beamGroup.position.copy(beamO);
-  beamGroup.lookAt(beamO.x+beamD.x*BEAM_LEN,beamO.y,beamO.z+beamD.z*BEAM_LEN);
-  const r=1.1+Math.sin(gameT*40)*0.18;
-  beamCore.scale.set(r,BEAM_LEN,r); beamGlow.scale.set(r*2.6,BEAM_LEN,r*2.6);
+  beamGroup.lookAt(beamO.x+beamD.x*beamLen,beamO.y,beamO.z+beamD.z*beamLen);
+  const r=BEAM_PARAMS[beamKind].r*(1+Math.sin(gameT*40)*0.15);
+  beamCore.scale.set(r,beamLen,r); beamGlow.scale.set(r*2.6,beamLen,r*2.6);
+  if(spiralWrap.visible)spiralWrap.rotation.z=gameT*9;
   muzzleGlow.scale.set(5+Math.sin(gameT*30)*1.5,5+Math.sin(gameT*30)*1.5,1);
   beamLight.position.copy(beamO);
   updateBeamDamage(dt);
   if(fireT<=0)endFire();
  }else if(beamState==='cd'){
   cdT-=dt; finMat.emissiveIntensity=Math.max(0,finMat.emissiveIntensity-dt*3);
-  if(cdT<=0){beamState='idle';$('beambtn').classList.remove('cd');}
+  if(cdT<=0){beamState='idle';if(beamBtnEl)beamBtnEl.classList.remove('cd');}
  }else{
   finMat.emissiveIntensity=Math.max(0,finMat.emissiveIntensity-dt*4);
  }
  muzzleGlow.scale.x=Math.max(muzzleGlow.scale.x-dt*4,2.2);
  muzzleGlow.scale.y=muzzleGlow.scale.x;
+ // tail whip machine
+ if(tailState==='spin'){
+  tailT-=dt;
+  if(tailT<=0){tailState='idle';tailCD=TAIL_CD;}
+ }else if(tailCD>0)tailCD-=dt;
+ // nuclear pulse machine (1989 Biollante finale)
+ if(pulseState==='charge'){
+  pulseT-=dt;
+  finMat.emissive.setHex(0xff6622);
+  finMat.emissiveIntensity=1.5+Math.sin(gameT*25)*0.4;
+  setBurn(Math.max(0,1-pulseT/PULSE_CHARGE)*0.5);
+  if(pulseT<=0)pulseRelease();
+ }else if(pulseState==='release'){
+  pulseT-=dt; pulseLight.intensity=Math.max(0,pulseT/0.45)*10;
+  if(pulseT<=0){pulseState='idle';pulseLight.intensity=0;finMat.emissive.setHex(0x2288ff);}
+ }
+ // afterglow: skin stays ember-hot for a few seconds after the pulse
+ if(burningT>0){
+  burningT-=dt;
+  setBurn(Math.max(0,burningT/3.5)*0.45);
+  if(burningT<=0){burningT=0;setBurn(0);}
+ }
+ updateRings(dt);
+ syncButtons();
  // building collisions (smash by walking)
  for(const b of buildings){
-  if(b.destroyed)continue;
+  if(b.destroyed||leapState==='air')continue;
   const dx=gz.position.x-b.cx, dz=gz.position.z-b.cz;
   const rr=b.radius+4.3, d2=dx*dx+dz*dz;
   if(d2<rr*rr&&d2>0.001){
@@ -613,6 +902,7 @@ function update(dt){
    gz.position.x=b.cx+nx*rr; gz.position.z=b.cz+nz*rr;
    if(moveSpeed>4&&gameT-b.lastHit>0.55){
     b.lastHit=gameT; b.hp-=(10+moveSpeed*2.4);
+   addEnergy(1);
     shake=Math.min(shake+0.35,1); sfxThud();
     spawnDebrisAt(gz.position.x,gz.position.z,4,0.8);
     if(b.hp<=0)destroyBuilding(b);
@@ -627,13 +917,13 @@ function update(dt){
    if(c.m.position.x>HALF+20)c.m.position.x=-HALF-20;
    if(c.m.position.x<-HALF-20)c.m.position.x=HALF+20;
    const dx=c.m.position.x-gz.position.x, dz=c.m.position.z-gz.position.z;
-   if(dx*dx+dz*dz<20)flattenCar(c);
+   if(leapState!=='air'&&dx*dx+dz*dz<20)flattenCar(c);
   }else{
    c.m.position.z+=c.speed*c.dir*dt;
    if(c.m.position.z>HALF+20)c.m.position.z=-HALF-20;
    if(c.m.position.z<-HALF-20)c.m.position.z=HALF+20;
    const dx=c.m.position.x-gz.position.x, dz=c.m.position.z-gz.position.z;
-   if(dx*dx+dz*dz<20)flattenCar(c);
+   if(leapState!=='air'&&dx*dx+dz*dz<20)flattenCar(c);
   }
  }
  // collapsing buildings
@@ -705,10 +995,16 @@ window.G={
  get beamState(){return beamState;},
  beamDir(){return [beamD.x,beamD.z];},
  get yaw(){return gz.rotation.y;},
+ get gzY(){return gz.position.y;},
+ get energy(){return energy;},
+ get tailState(){return tailState;},
+ get leapState(){return leapState;},
+ get pulseState(){return pulseState;},
+ get beamKind(){return beamKind;},
  beamGeom(){
   beamGroup.updateWorldMatrix(true,true);
   const M=new THREE.Vector3(); muzzle.getWorldPosition(M);
-  const tip=beamGroup.localToWorld(new THREE.Vector3(0,0,BEAM_LEN));
+  const tip=beamGroup.localToWorld(new THREE.Vector3(0,0,beamLen));
   const gzW=new THREE.Vector3(); gz.getWorldPosition(gzW);
   const headDir=new THREE.Vector3(0,0,1).applyQuaternion(gz.quaternion); // rendered body forward
   const beamDirV=tip.clone().sub(M);
@@ -721,8 +1017,13 @@ window.G={
           yawDeg:Math.round(gz.rotation.y*180/Math.PI)};
  },
  start(){startGame();},
+ setEnergy(v){energy=v;updateHUD();},
  setMove(x,y){joyVec.x=x;joyVec.y=y;},
  fire(){beamPress();},
+ spiral(){beamPress('spiral');},
+ tail(){tailPress();},
+ leap(){leapPress();},
+ pulse(){pulsePress();},
  cam(yaw,pitch){if(yaw!==undefined)camYaw=yaw;if(pitch!==undefined)camPitch=Math.max(0.12,Math.min(1.05,pitch));},
  step(dt){update(dt);},
  destroyAll(){for(const b of buildings.slice())destroyBuilding(b,true);},
