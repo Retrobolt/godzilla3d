@@ -6,6 +6,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0a0e1a">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <title>Godzilla 3D — City Rampage</title>
 <style>
 html,body{margin:0;padding:0;position:fixed;inset:0;overflow:hidden;background:#0a0e1a;
@@ -702,6 +705,21 @@ window.G={
  get beamState(){return beamState;},
  beamDir(){return [beamD.x,beamD.z];},
  get yaw(){return gz.rotation.y;},
+ beamGeom(){
+  beamGroup.updateWorldMatrix(true,true);
+  const M=new THREE.Vector3(); muzzle.getWorldPosition(M);
+  const tip=beamGroup.localToWorld(new THREE.Vector3(0,0,BEAM_LEN));
+  const gzW=new THREE.Vector3(); gz.getWorldPosition(gzW);
+  const headDir=new THREE.Vector3(0,0,1).applyQuaternion(gz.quaternion); // rendered body forward
+  const beamDirV=tip.clone().sub(M);
+  const bl=beamDirV.length()||1;
+  const angDeg=beamDirV.clone().normalize().angleTo(headDir.clone().normalize())*180/Math.PI;
+  return {beamVsHeadDeg:Math.round(angDeg*10)/10, beamLen:Math.round(bl),
+          muzzleXZ:[Math.round(M.x),Math.round(M.z)], gzXZ:[Math.round(gzW.x),Math.round(gzW.z)],
+          headDirXZ:[Math.round(headDir.x*100)/100,Math.round(headDir.z*100)/100],
+          beamDirXZ:[Math.round(beamDirV.x/bl*100)/100,Math.round(beamDirV.z/bl*100)/100],
+          yawDeg:Math.round(gz.rotation.y*180/Math.PI)};
+ },
  start(){startGame();},
  setMove(x,y){joyVec.x=x;joyVec.y=y;},
  fire(){beamPress();},
