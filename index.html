@@ -76,17 +76,51 @@ box-shadow:0 0 28px rgba(80,170,255,.6);font-family:inherit;}
 .stats{font-size:16px;line-height:1.9;}
 .stats b{color:#ffd54a;}
 #winov h1{color:#ff8a65;text-shadow:0 0 22px rgba(255,90,40,.8);}
+/* --- Phase 1: vitality, rage, objectives, defeat --- */
+#hpwrap{margin-top:6px;}
+#hplabel{font-size:9px;font-weight:700;letter-spacing:2px;opacity:.85;text-shadow:0 1px 4px #000;}
+#hpbar{height:9px;background:rgba(20,26,42,.85);border:1px solid #39445f;border-radius:6px;overflow:hidden;margin-top:2px;width:150px;}
+#hpfill{height:100%;width:100%;background:linear-gradient(90deg,#3ddc84,#aef33a);transition:width .15s;}
+#hpfill.low{background:linear-gradient(90deg,#ff5a2e,#ff9d2e);}
+#hpfill.rage{background:linear-gradient(90deg,#ff1e1e,#ff6a00);animation:pulse .4s infinite alternate;}
+#ragebadge{display:none;font-size:10px;font-weight:800;letter-spacing:2px;color:#ff4b2e;text-shadow:0 0 8px rgba(255,60,20,.9);margin-top:3px;}
+#ragebadge.on{display:block;animation:pulse .5s infinite alternate;}
+#objtrack{position:fixed;z-index:10;top:calc(96px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));
+ color:#dfe7ff;font-size:11px;line-height:1.55;text-shadow:0 1px 5px #000;pointer-events:none;max-width:240px;}
+#objtrack .objtitle{font-size:9px;letter-spacing:2px;opacity:.7;font-weight:700;margin-bottom:2px;}
+#objtrack .obj{opacity:.92;}
+#objtrack .obj.done{color:#7dff9e;text-decoration:line-through;opacity:.6;}
+#objtrack .obj::before{content:"\25A1 ";}
+#objtrack .obj.done::before{content:"\2714 ";}
+#alertbox{position:fixed;z-index:12;top:21%;left:50%;transform:translateX(-50%);width:90%;
+ font-size:min(5vw,26px);font-weight:800;letter-spacing:2px;color:#ffd54a;text-align:center;
+ text-shadow:0 0 18px rgba(255,180,60,.8),0 2px 6px #000;opacity:0;transition:opacity .3s;pointer-events:none;}
+#alertbox.show{opacity:1;}
+#damageflash{position:fixed;inset:0;z-index:15;pointer-events:none;opacity:0;transition:opacity .4s;
+ background:radial-gradient(circle,transparent 52%,rgba(255,30,20,.6) 100%);}
+#whiteflash{position:fixed;inset:0;z-index:16;pointer-events:none;opacity:0;background:#fff8e8;}
+#loseov h1{color:#ff5a4b;text-shadow:0 0 22px rgba(255,60,40,.85);}
+#loseov .stats b{color:#ff9d8a;}
 </style>
 </head>
 <body>
 <div id="game"></div>
 <div id="joybase"><div id="joyknob"></div></div>
 <div class="hud" id="topbar">
- <div id="scorebox"><div id="score">SCORE <b id="scoreval">0</b></div><div id="time">0:00</div></div>
+ <div id="scorebox"><div id="score">SCORE <b id="scoreval">0</b></div><div id="time">0:00</div>
+ <div id="hpwrap"><div id="hplabel">VITALITY</div><div id="hpbar"><div id="hpfill"></div></div><div id="ragebadge">&#9888; RAGE MODE</div></div></div>
  <div id="devwrap"><div id="devlabel">DESTRUCTION 0%</div><div id="devbar"><div id="devfill"></div></div>
  <div id="radlabel">RADIATION 0%</div><div id="radbar"><div id="radfill"></div></div></div>
  <button id="mutebtn">🔊</button>
 </div>
+<div id="objtrack"><div class="objtitle">OBJECTIVES</div>
+ <div class="obj" id="obj-power">Blackout the power grid</div>
+ <div class="obj" id="obj-landmark">Topple the landmark</div>
+ <div class="obj" id="obj-milbase">Destroy the military base</div>
+</div>
+<div id="alertbox"></div>
+<div id="damageflash"></div>
+<div id="whiteflash"></div>
 <button id="beambtn">ATOMIC<br>BREATH</button>
 <button id="tailbtn" class="abtn">TAIL<br>WHIP</button>
 <button id="leapbtn" class="abtn">LEAP</button>
@@ -98,6 +132,8 @@ box-shadow:0 0 28px rgba(80,170,255,.6);font-family:inherit;}
  <p>🦖 Drag on the <b>left</b> side to move · drag the <b>right</b> side to steer the camera.<br>
  💥 Walk into buildings to smash them, run over cars for bonus points.<br>
  ☢ <b>ATOMIC BREATH</b> is free — but destroying things charges your <b>RADIATION</b> meter.</p>
+ <p>🎯 <b>OBJECTIVES</b>: blackout the power grid, topple the landmark, destroy the military base — complete all three to bring the city down.<br>
+ 🪖 The <b>military fights back</b> — the more you destroy, the harder they hit. Watch your <b>VITALITY</b>.</p>
  <p>🌀 <b>TAIL WHIP</b> — spin and devastate everything around you (free)<br>
  🚀 <b>LEAP</b> — Hedorah-style breath-jet jump, straight from 1971!<br>
  🔥 <b>SPIRAL RAY</b> — red super beam, 40% radiation (King Ghidorah, 1991)<br>
@@ -106,9 +142,15 @@ box-shadow:0 0 28px rgba(80,170,255,.6);font-family:inherit;}
  <button class="bigbtn" id="startbtn">▶ TAP TO RAMPAGE</button>
 </div>
 <div class="overlay" id="winov" style="display:none">
- <h1>CITY DESTROYED</h1>
+ <h1 id="wintitle">CITY DESTROYED</h1>
  <div class="stats" id="winstats"></div>
  <button class="bigbtn" id="againbtn">⟳ RAMPAGE AGAIN</button>
+</div>
+<div class="overlay" id="loseov" style="display:none">
+ <h1>DEFEATED</h1>
+ <p>The military brought Godzilla down… for now.</p>
+ <div class="stats" id="losestats"></div>
+ <button class="bigbtn" id="retrybtn">⟳ RAMPAGE AGAIN</button>
 </div>
 <div class="overlay" id="err" style="display:none">
  <h1>OOPS</h1><p>Could not load the 3D engine. Check your connection and reload.</p>
@@ -227,6 +269,7 @@ const bellyM=new THREE.MeshLambertMaterial({color:0x8a9672});
 const finMat=new THREE.MeshLambertMaterial({color:0x30393f,emissive:0x2288ff,emissiveIntensity:0});
 const teethM=new THREE.MeshLambertMaterial({color:0xe9e2c8});
 const clawM=new THREE.MeshLambertMaterial({color:0xd8d2b8});
+let irisMatRef=null;
 {
  // triangular build: broad muscular chest tapering to the hips (BioGoji)
  const chest=new THREE.Mesh(new THREE.SphereGeometry(3.1,10,8),skin);
@@ -276,7 +319,7 @@ const clawM=new THREE.MeshLambertMaterial({color:0xd8d2b8});
  const socketM=new THREE.MeshLambertMaterial({color:0x14100c});
  const s1=new THREE.Mesh(new THREE.SphereGeometry(0.3,8,6),socketM); s1.position.set(0.62,0.3,1.0); head.add(s1);
  const s2=s1.clone(); s2.position.x=-0.62; head.add(s2);
- const irisM=new THREE.MeshBasicMaterial({color:0xb47a1e});
+ const irisM=new THREE.MeshBasicMaterial({color:0xb47a1e}); irisMatRef=irisM;
  const i1=new THREE.Mesh(new THREE.SphereGeometry(0.22,8,6),irisM); i1.position.set(0.66,0.3,1.16); head.add(i1);
  const i2=i1.clone(); i2.position.x=-0.66; head.add(i2);
  // brow ridge — fierce expression
@@ -514,6 +557,7 @@ $('pulsebtn').addEventListener('pointerdown',e=>{e.stopPropagation();pulsePress(
 $('mutebtn').addEventListener('pointerdown',e=>{e.stopPropagation();toggleMute();});
 $('startbtn').addEventListener('pointerdown',e=>{e.stopPropagation();startGame();});
 $('againbtn').addEventListener('pointerdown',e=>{e.stopPropagation();location.reload();});
+$('retrybtn').addEventListener('pointerdown',e=>{e.stopPropagation();location.reload();});
 addEventListener('pointerdown',function initOnce(){ initAudio(); removeEventListener('pointerdown',initOnce); });// ---------- game state ----------
 let state='menu', score=0, elapsed=0, gameT=0, shake=0, destroyedCount=0;
 const collapsing=[]; const rubble=[];
@@ -595,6 +639,7 @@ function updateBeamDamage(dt){
   const px=beamO.x+beamD.x*t, pz=beamO.z+beamD.z*t;
   if(Math.hypot(c.m.position.x-px,c.m.position.z-pz)<3)flattenCar(c);
  }
+ damageUnitsAlongBeam(beamO.x,beamO.z,beamD.x,beamD.z,beamLen,beamDmg*dmgMult(),dt);
 }
 
 // ---------- radiation energy (charged by destruction) ----------
@@ -633,6 +678,7 @@ function tailPress(){
  for(const c of cars){ if(c.flat)continue;
   const dx=c.m.position.x-gz.position.x, dz=c.m.position.z-gz.position.z;
   if(dx*dx+dz*dz<TAIL_R*TAIL_R)flattenCar(c); }
+ damageUnitsInRadius(gz.position.x,gz.position.z,TAIL_R,TAIL_DMG*dmgMult(),false);
  shake=Math.min(shake+0.5,1.2); sfxWhoosh();
 }
 
@@ -660,6 +706,7 @@ function leapLand(){
  for(const c of cars){ if(c.flat)continue;
   const dx=c.m.position.x-gz.position.x, dz=c.m.position.z-gz.position.z;
   if(dx*dx+dz*dz<LEAP_R*LEAP_R)flattenCar(c); }
+ damageUnitsInRadius(gz.position.x,gz.position.z,LEAP_R,70*dmgMult(),true);
  spawnDebrisAt(gz.position.x,gz.position.z,10,0.9);
  shake=Math.min(shake+0.7,1.3); sfxThud(); sfxBoom();
  addEnergy(2);
@@ -690,6 +737,7 @@ function pulseRelease(){
  for(const c of cars){ if(c.flat)continue;
   const dx=c.m.position.x-gz.position.x, dz=c.m.position.z-gz.position.z;
   if(dx*dx+dz*dz<PULSE_R*PULSE_R)flattenCar(c); }
+ damageUnitsInRadius(gz.position.x,gz.position.z,PULSE_R,99999,false);
 }
 function syncButtons(){
  const busy=beamState!=='idle'||pulseState!=='idle'||leapState!=='idle'||tailState!=='idle';
@@ -726,6 +774,365 @@ function sfxPulseBoom(){ if(!AC)return; sfxBoom(); const t=AC.currentTime;
  const n=AC.createBufferSource(); n.buffer=noiseBuf; const f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=700;
  const ng=AC.createGain(); env(ng,t,0.02,0.6,1.4); n.connect(f); f.connect(ng); ng.connect(master); n.start(t); n.stop(t+1.6); }
 
+// ============================================================
+// PHASE 1 — TENSION: vitality, rage, military response, objectives, defeat
+// ============================================================
+
+// --- Godzilla vitality ---
+let gzHP=1000, gzHPMax=1000, rageMode=false, lastHurtT=-99, lastHpShown=-1;
+const GZ_REGEN=3, GZ_REGEN_DELAY=4; // passive regen after 4s without being hit
+const dmgMult=()=>rageMode?1.6:1;
+
+// --- objectives: three key structures; complete all three to win ---
+const objectives=[
+ {id:'power',label:'Blackout the power grid',done:false},
+ {id:'landmark',label:'Topple the landmark',done:false},
+ {id:'milbase',label:'Destroy the military base',done:false}
+];
+let milBase=null, milBaseDestroyed=false;
+
+function buildMilitaryBase(){
+ const bx=HALF-2.5*BLOCK, bz=-HALF+2.5*BLOCK;
+ // clear space (pre-game bookkeeping: no score/destruction side effects)
+ for(let i=buildings.length-1;i>=0;i--){ const b=buildings[i];
+  if(Math.hypot(b.cx-bx,b.cz-bz)<26){ scene.remove(b.mesh); buildings.splice(i,1); } }
+ const g=new THREE.Group(); g.position.set(bx,0,bz);
+ const conc=new THREE.MeshLambertMaterial({color:0x555b45});
+ const dark=new THREE.MeshLambertMaterial({color:0x31362a});
+ const bunker=new THREE.Mesh(new THREE.BoxGeometry(16,4.5,11),conc); bunker.position.y=2.25; g.add(bunker);
+ const roof=new THREE.Mesh(new THREE.BoxGeometry(17.5,0.8,12.5),dark); roof.position.y=4.9; g.add(roof);
+ const tower=new THREE.Mesh(new THREE.CylinderGeometry(1.7,2.4,9,8),conc); tower.position.set(6.5,4.5,3.5); g.add(tower);
+ const radar=new THREE.Mesh(new THREE.SphereGeometry(1.9,8,6,0,Math.PI*2,0,Math.PI/2),new THREE.MeshLambertMaterial({color:0x8a929c}));
+ radar.position.set(6.5,9.3,3.5); g.add(radar);
+ const bagM=new THREE.MeshLambertMaterial({color:0x6b6548});
+ for(let i=0;i<5;i++){ const s=new THREE.Mesh(new THREE.BoxGeometry(2.4,1.1,1.2),bagM);
+  s.position.set(-7+i*3.5,0.55,-7.5); s.rotation.y=(Math.random()-0.5)*0.4; g.add(s); }
+ const ant=new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.12,6,4),dark); ant.position.set(-6.5,7.5,-3); g.add(ant);
+ const beacon=new THREE.Mesh(new THREE.SphereGeometry(0.35,6,5),new THREE.MeshBasicMaterial({color:0xff3b30}));
+ beacon.position.set(-6.5,10.6,-3); g.add(beacon); g.userData.beacon=beacon;
+ scene.add(g);
+ const b={mesh:g,cx:bx,cz:bz,radius:11,hp:650,destroyed:false,lastHit:-9,w:17,d:12,h:6,isObjective:true,objId:'milbase'};
+ buildings.push(b); milBase=b;
+}
+
+function setupObjectives(){
+ // landmark = tallest building, marked with a cold blue glow
+ let tallest=buildings[0];
+ for(const b of buildings)if(b.h>tallest.h)tallest=b;
+ tallest.isObjective=true; tallest.objId='landmark'; tallest.hp*=2.4;
+ tallest.mesh.material=new THREE.MeshLambertMaterial({color:0x39415c,emissive:0x7f9bff,emissiveIntensity:0.4});
+ // power plant = building nearest city center, glowing green
+ let pp=null,bd=1e9;
+ for(const b of buildings){ const d=Math.hypot(b.cx,b.cz); if(d<bd&&b.h>12){bd=d;pp=b;} }
+ if(pp){ pp.isObjective=true; pp.objId='power'; pp.hp*=2.0;
+  pp.mesh.material=new THREE.MeshLambertMaterial({color:0x2a3d30,emissive:0x4dff88,emissiveIntensity:0.55}); }
+ buildMilitaryBase();
+ updateObjectiveHUD();
+}
+
+// --- military units (pooled by type) ---
+let militaryKills=0, threatLevel=1, threatOverride=0, milSpawnT=3.5, nukeTimer=20;
+const militaryUnits=[]; const projectiles=[];
+const unitPool={tank:[],heli:[],jet:[]};
+const projGeo=new THREE.SphereGeometry(0.5,6,5);
+const projMat=new THREE.MeshBasicMaterial({color:0xffcf6e});
+const UNIT_PARAMS={
+ tank:{hp:70,speed:6,range:50,fireRate:1.9,damage:26,projSpeed:46,score:150,alt:0},
+ heli:{hp:45,speed:12,range:44,fireRate:1.5,damage:20,projSpeed:40,score:220,alt:24},
+ jet:{hp:32,speed:26,range:58,fireRate:2.4,damage:38,projSpeed:62,score:320,alt:30}
+};
+function buildUnitMesh(type){
+ const g=new THREE.Group();
+ if(type==='tank'){
+  const m=new THREE.MeshLambertMaterial({color:0x4a5d33});
+  const hull=new THREE.Mesh(new THREE.BoxGeometry(3.4,1.5,5),m); hull.position.y=1; g.add(hull);
+  const tur=new THREE.Mesh(new THREE.BoxGeometry(2.2,1.2,2.6),m); tur.position.set(0,2.2,-0.3); g.add(tur);
+  const bar=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.2,3.4,6),new THREE.MeshLambertMaterial({color:0x33402a}));
+  bar.rotation.x=Math.PI/2; bar.position.set(0,2.2,1.9); g.add(bar);
+ }else if(type==='heli'){
+  const m=new THREE.MeshLambertMaterial({color:0x515a66});
+  const body=new THREE.Mesh(new THREE.BoxGeometry(2.2,2,4.6),m); g.add(body);
+  const tail=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.5,3.4),m); tail.position.set(0,0.4,-3.4); g.add(tail);
+  const rotor=new THREE.Mesh(new THREE.BoxGeometry(7,0.12,0.7),new THREE.MeshLambertMaterial({color:0x22262c}));
+  rotor.position.y=1.5; g.add(rotor); g.userData.rotor=rotor;
+  const skid=new THREE.Mesh(new THREE.BoxGeometry(2.6,0.15,3),new THREE.MeshLambertMaterial({color:0x33383f}));
+  skid.position.y=-1.3; g.add(skid);
+ }else{ // jet
+  const m=new THREE.MeshLambertMaterial({color:0x9aa2ad});
+  const fus=new THREE.Mesh(new THREE.CylinderGeometry(0.45,0.7,5.4,8),m); fus.rotation.x=Math.PI/2; g.add(fus);
+  const wing=new THREE.Mesh(new THREE.BoxGeometry(6,0.18,1.8),m); wing.position.z=-0.3; g.add(wing);
+  const fin=new THREE.Mesh(new THREE.BoxGeometry(0.18,1.4,1.2),m); fin.position.set(0,0.9,-2.2); g.add(fin);
+ }
+ scene.add(g); g.visible=false;
+ return g;
+}
+function getUnit(type){
+ let u=unitPool[type].pop();
+ if(!u)u={type,m:buildUnitMesh(type),hp:0,active:false,fireT:0,seed:Math.random()*10};
+ return u;
+}
+function spawnUnit(type,x,z){
+ const P=UNIT_PARAMS[type]; if(!P)return null;
+ const u=getUnit(type);
+ u.hp=P.hp; u.active=true; u.fireT=P.fireRate*(0.6+Math.random()*0.8);
+ u.m.visible=true;
+ u.m.position.set(x,P.alt,z);
+ u.m.rotation.y=Math.atan2(gz.position.x-x,gz.position.z-z);
+ militaryUnits.push(u);
+ return u;
+}
+function killUnit(u){
+ const i=militaryUnits.indexOf(u);
+ if(i>=0)militaryUnits.splice(i,1);
+ u.active=false; u.m.visible=false;
+ unitPool[u.type].push(u);
+ score+=UNIT_PARAMS[u.type].score; addEnergy(4); militaryKills++;
+ spawnRing(u.m.position.x,u.m.position.z,9,0.35,0xffcc66);
+ spawnDebrisAt(u.m.position.x,u.m.position.z,4,0.5);
+ sfxBoom();
+ shake=Math.min(shake+0.12,0.7);
+ updateHUD();
+}
+function spawnRandomUnit(){
+ let type='tank'; const r=Math.random();
+ if(threatLevel>=3&&r<0.2)type='jet';
+ else if(threatLevel>=2&&r<0.5)type='heli';
+ let x,z;
+ if(type!=='tank'&&milBase&&!milBase.destroyed&&Math.random()<0.7){
+  const a=Math.random()*Math.PI*2, d=14+Math.random()*16;
+  x=milBase.cx+Math.cos(a)*d; z=milBase.cz+Math.sin(a)*d;
+ }else{
+  const edge=(Math.random()*4)|0;
+  if(edge===0){x=-HALF-25;z=(Math.random()*2-1)*HALF;}
+  else if(edge===1){x=HALF+25;z=(Math.random()*2-1)*HALF;}
+  else if(edge===2){z=-HALF-25;x=(Math.random()*2-1)*HALF;}
+  else{z=HALF+25;x=(Math.random()*2-1)*HALF;}
+ }
+ spawnUnit(type,x,z);
+}
+function getProjectile(){
+ for(const p of projectiles)if(!p.active)return p;
+ if(projectiles.length>=60)return null;
+ const m=new THREE.Mesh(projGeo,projMat); m.visible=false; scene.add(m);
+ const p={mesh:m,active:false,vx:0,vy:0,vz:0,dmg:0,life:0};
+ projectiles.push(p);
+ return p;
+}
+function fireProjectile(u){
+ const P=UNIT_PARAMS[u.type];
+ const p=getProjectile(); if(!p)return;
+ const tx=gz.position.x+(Math.random()-0.5)*10;
+ const tz=gz.position.z+(Math.random()-0.5)*10;
+ const sx=u.m.position.x, sy=u.m.position.y, sz=u.m.position.z;
+ const dx=tx-sx, dy=(gz.position.y+7)-sy, dz=tz-sz;
+ const len=Math.hypot(dx,dy,dz)||1;
+ p.mesh.visible=true;
+ p.mesh.position.set(sx,sy,sz);
+ p.vx=dx/len*P.projSpeed; p.vy=dy/len*P.projSpeed; p.vz=dz/len*P.projSpeed;
+ p.dmg=P.damage; p.life=3.2; p.active=true;
+}
+function updateProjectiles(dt){
+ for(const p of projectiles){
+  if(!p.active)continue;
+  p.life-=dt;
+  p.mesh.position.x+=p.vx*dt; p.mesh.position.y+=p.vy*dt; p.mesh.position.z+=p.vz*dt;
+  const dx=p.mesh.position.x-gz.position.x, dz=p.mesh.position.z-gz.position.z;
+  const dy=p.mesh.position.y-(gz.position.y+7);
+  if(dx*dx+dy*dy+dz*dz<30){ projectileImpact(p,false); continue; }
+  if(p.life<=0||p.mesh.position.y<0.2)projectileImpact(p,true);
+ }
+}
+function projectileImpact(p,weak){
+ p.active=false; p.mesh.visible=false;
+ spawnRing(p.mesh.position.x,p.mesh.position.z,7,0.28,0xffaa55);
+ spawnDebrisAt(p.mesh.position.x,p.mesh.position.z,2,0.35);
+ if(!weak){ sfxThud(); damageGodzilla(p.dmg); }
+}
+function damageUnitsInRadius(x,z,r,dmg,groundOnly){
+ for(const u of militaryUnits.slice()){
+  if(groundOnly&&u.m.position.y>6)continue;
+  const dx=u.m.position.x-x, dz=u.m.position.z-z;
+  if(dx*dx+dz*dz<r*r){
+   u.hp-=dmg;
+   if(u.hp<=0)killUnit(u);
+  }
+ }
+}
+function damageUnitsAlongBeam(ox,oz,dx,dz,len,dmgPerSec,dt){
+ for(const u of militaryUnits.slice()){
+  const t=(u.m.position.x-ox)*dx+(u.m.position.z-oz)*dz;
+  if(t<0||t>len)continue;
+  const px=ox+dx*t, pz=oz+dz*t;
+  if(Math.hypot(u.m.position.x-px,u.m.position.z-pz)<8){
+   u.hp-=dmgPerSec*dt;
+   if(u.hp<=0)killUnit(u);
+  }
+ }
+}
+
+// --- nuclear strike (late-game escalation, threat 5+) ---
+let nukeActive=false, nukeT=0, nukeTarget=null, nukeRing=null;
+function ensureNukeRing(){
+ if(nukeRing)return;
+ nukeRing=new THREE.Mesh(new THREE.RingGeometry(0.86,1,48),
+  new THREE.MeshBasicMaterial({color:0xff3b30,transparent:true,opacity:0.8,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false}));
+ nukeRing.rotation.x=-Math.PI/2; nukeRing.position.y=0.5; nukeRing.visible=false; scene.add(nukeRing);
+}
+function startNukeStrike(){
+ ensureNukeRing();
+ nukeActive=true; nukeT=3.2;
+ nukeTarget={x:gz.position.x,z:gz.position.z};
+ nukeRing.visible=true;
+ showAlert('☢ NUCLEAR STRIKE INBOUND — MOVE!',3100);
+ sfxPulseCharge();
+}
+function updateNuke(dt){
+ if(!nukeActive)return;
+ nukeT-=dt;
+ const k=1-Math.max(0,nukeT)/3.2;
+ nukeRing.position.set(nukeTarget.x,0.5,nukeTarget.z);
+ const s=8+k*46; nukeRing.scale.set(s,s,1);
+ nukeRing.material.opacity=0.45+Math.abs(Math.sin(gameT*14))*0.45;
+ if(nukeT<=0){
+  nukeActive=false; nukeRing.visible=false;
+  spawnRing(nukeTarget.x,nukeTarget.z,70,0.9,0xfff2b0);
+  spawnRing(nukeTarget.x,nukeTarget.z,45,0.65,0xff7b2e);
+  spawnDebrisAt(nukeTarget.x,nukeTarget.z,16,1.2);
+  flashWhite(); shake=1.6; sfxPulseBoom();
+  const dx=gz.position.x-nukeTarget.x, dz=gz.position.z-nukeTarget.z;
+  if(dx*dx+dz*dz<55*55)damageGodzilla(340);
+  for(const b of buildings.slice()){
+   if(b.destroyed)continue;
+   const bx=b.cx-nukeTarget.x, bz=b.cz-nukeTarget.z;
+   if(bx*bx+bz*bz<50*50)destroyBuilding(b);
+  }
+ }
+}
+
+function updateMilitary(dt){
+ if(state!=='play')return;
+ // threat escalation driven by destruction
+ if(threatOverride)threatLevel=threatOverride;
+ else threatLevel=Math.min(7,1+Math.floor(destroyedCount/buildings.length*100/10));
+ // spawning
+ milSpawnT-=dt;
+ const maxUnits=Math.min(12,3+Math.ceil(threatLevel*1.4));
+ if(milSpawnT<=0){
+  if(militaryUnits.length<maxUnits)spawnRandomUnit();
+  let iv=Math.max(1.0,5.2-threatLevel*0.5);
+  if(milBaseDestroyed)iv*=2.3; // destroying the base slows reinforcements
+  milSpawnT=iv*(0.7+Math.random()*0.6);
+ }
+ // nuke strikes at high threat
+ if(threatLevel>=5){
+  nukeTimer-=dt;
+  if(nukeTimer<=0&&!nukeActive){ startNukeStrike(); nukeTimer=22+Math.random()*12; }
+ }
+ // unit AI
+ for(const u of militaryUnits.slice()){
+  const P=UNIT_PARAMS[u.type];
+  const dx=gz.position.x-u.m.position.x, dz=gz.position.z-u.m.position.z;
+  const dist=Math.hypot(dx,dz)||1;
+  u.m.rotation.y=Math.atan2(dx,dz);
+  if(u.m.userData.rotor)u.m.userData.rotor.rotation.y+=dt*30;
+  if(dist>P.range){
+   u.m.position.x+=dx/dist*P.speed*dt;
+   u.m.position.z+=dz/dist*P.speed*dt;
+  }else{
+   if(u.type==='heli')u.m.position.y=P.alt+Math.sin(gameT*2+u.seed)*1.6;
+   if(u.type==='jet'){
+    u.m.position.x+=Math.cos(gameT*1.6+u.seed)*P.speed*0.35*dt;
+    u.m.position.z+=Math.sin(gameT*1.6+u.seed)*P.speed*0.35*dt;
+   }
+   u.fireT-=dt;
+   if(u.fireT<=0){ fireProjectile(u); u.fireT=P.fireRate*(0.8+Math.random()*0.5); }
+  }
+  u.m.position.x=Math.max(-HALF-60,Math.min(HALF+60,u.m.position.x));
+  u.m.position.z=Math.max(-HALF-60,Math.min(HALF+60,u.m.position.z));
+ }
+ updateProjectiles(dt);
+ // base beacon blink
+ if(milBase&&!milBase.destroyed&&milBase.mesh.userData.beacon)
+  milBase.mesh.userData.beacon.material.color.setHex(Math.sin(gameT*6)>0?0xff3b30:0x4a120e);
+ updateNuke(dt);
+ // passive regen + HP HUD sync
+ if(gzHP>0&&gzHP<gzHPMax&&gameT-lastHurtT>GZ_REGEN_DELAY)gzHP=Math.min(gzHPMax,gzHP+GZ_REGEN*dt);
+ const hpInt=Math.ceil(gzHP);
+ if(hpInt!==lastHpShown){ lastHpShown=hpInt; updateHUD(); }
+}
+
+// --- damage to Godzilla / rage / defeat ---
+function damageGodzilla(amount){
+ if(state!=='play'||gzHP<=0)return;
+ gzHP-=amount; lastHurtT=gameT;
+ flashDamage(); shake=Math.min(shake+0.3,1.1); sfxThud();
+ if(!rageMode&&gzHP<=gzHPMax*0.3&&gzHP>0)enterRage();
+ if(gzHP<=0){ gzHP=0; lastHpShown=-1; updateHUD(); lose(); return; }
+ lastHpShown=-1; updateHUD();
+}
+function enterRage(){
+ rageMode=true;
+ if(irisMatRef)irisMatRef.color.setHex(0xff2a1a); // red eyes
+ showAlert('⚠ GODZILLA ENRAGED — DAMAGE UP',2400);
+ sfxRoar(); shake=Math.min(shake+0.7,1.4);
+ updateHUD();
+}
+function lose(){
+ if(state!=='play')return;
+ state='lost';
+ for(const id of ['beambtn','tailbtn','leapbtn','spiralbtn','pulsebtn'])$(id).style.display='none';
+ hideJoy();
+ const pct=Math.round(destroyedCount/buildings.length*100);
+ const od=objectives.filter(o=>o.done).length;
+ $('losestats').innerHTML='Score: <b>'+score+'</b><br>Destruction: <b>'+pct+'%</b><br>Objectives: <b>'+od+'/3</b><br>Military downed: <b>'+militaryKills+'</b><br>Survived: <b>'+fmtTime(elapsed)+'</b>';
+ $('loseov').style.display='flex';
+ sfxRoar();
+}
+
+// --- objectives / victory ---
+function completeObjective(b){
+ const o=objectives.find(x=>x.id===b.objId);
+ if(!o||o.done)return;
+ o.done=true;
+ score+=2000; addEnergy(25);
+ showAlert('✔ OBJECTIVE COMPLETE — '+o.label.toUpperCase(),2400);
+ sfxRoar();
+ updateObjectiveHUD();
+ if(b.objId==='power')blackoutCity();
+ if(b.objId==='milbase')milBaseDestroyed=true;
+}
+function blackoutCity(){
+ for(const m of bMats)m.emissiveIntensity=0.06; // windows go dark
+}
+function checkVictory(){
+ if(state!=='play')return;
+ if(objectives.every(o=>o.done)){ win('objectives'); return; }
+ if(destroyedCount>=buildings.length)win('total');
+}
+function updateObjectiveHUD(){
+ for(const o of objectives){ const el=$('obj-'+o.id); if(el)el.classList.toggle('done',o.done); }
+}
+
+// --- HUD helpers ---
+let alertTimer=null;
+function showAlert(txt,dur){
+ const el=$('alertbox'); el.textContent=txt; el.classList.add('show');
+ if(alertTimer)clearTimeout(alertTimer);
+ alertTimer=setTimeout(()=>el.classList.remove('show'),dur||2200);
+}
+function flashDamage(){
+ const el=$('damageflash');
+ el.style.transition='none'; el.style.opacity=1;
+ setTimeout(()=>{ el.style.transition='opacity .5s'; el.style.opacity=0; },40);
+}
+function flashWhite(){
+ const el=$('whiteflash');
+ el.style.transition='none'; el.style.opacity=0.95;
+ setTimeout(()=>{ el.style.transition='opacity .7s'; el.style.opacity=0; },60);
+}
+
+setupObjectives();
+
 // ---------- destruction ----------
 function destroyBuilding(b,quiet){
  if(b.destroyed)return;
@@ -735,8 +1142,9 @@ function destroyBuilding(b,quiet){
  collapsing.push({m:b.mesh,t:0,h:b.h,w:b.w,d:b.d,rx:(Math.random()-0.5)*0.3,rz:(Math.random()-0.5)*0.3,ry:Math.random()*Math.PI});
  spawnDebrisBuilding(b); spawnSmokeBuilding(b);
  if(!quiet){ shake=Math.min(shake+0.5,1.2); sfxBoom(); }
+ if(b.isObjective)completeObjective(b);
  updateHUD();
- if(destroyedCount>=buildings.length)win();
+ checkVictory();
 }
 
 // ---------- HUD / state ----------
@@ -748,18 +1156,31 @@ function updateHUD(){
  $('devfill').style.width=pct+'%';
  $('radlabel').textContent='RADIATION '+Math.round(energy)+'%';
  $('radfill').style.width=energy+'%';
+ const hpPct=Math.max(0,Math.round(gzHP/gzHPMax*100));
+ const hpf=$('hpfill');
+ hpf.style.width=hpPct+'%';
+ hpf.classList.toggle('low',hpPct<=55);
+ hpf.classList.toggle('rage',rageMode);
+ $('ragebadge').classList.toggle('on',rageMode);
 }
 function startGame(){
  if(state!=='menu')return;
  state='play';
  $('startov').style.display='none';
  for(const id of ['beambtn','tailbtn','leapbtn','spiralbtn','pulsebtn'])$(id).style.display='block';
+ gzHP=gzHPMax; rageMode=false; lastHurtT=-99; lastHpShown=-1;
+ militaryKills=0; threatLevel=1; threatOverride=0; milSpawnT=3.5;
+ nukeTimer=20; milBaseDestroyed=false; nukeActive=false;
+ if(nukeRing)nukeRing.visible=false;
+ updateObjectiveHUD();
+ showAlert('🎯 COMPLETE THE OBJECTIVES — BRING THE CITY DOWN',2800);
  initAudio(); sfxRoar();
 }
-function win(){
+function win(cause){
  state='won';
+ $('wintitle').textContent=cause==='objectives'?'CITY FALLS':'CITY DESTROYED';
  for(const id of ['beambtn','tailbtn','leapbtn','spiralbtn','pulsebtn'])$(id).style.display='none'; hideJoy();
- $('winstats').innerHTML='Score: <b>'+score+'</b><br>Buildings leveled: <b>'+destroyedCount+'</b><br>Time: <b>'+fmtTime(elapsed)+'</b>';
+ $('winstats').innerHTML='Score: <b>'+score+'</b><br>Buildings leveled: <b>'+destroyedCount+'</b><br>Objectives: <b>'+objectives.filter(o=>o.done).length+'/3</b><br>Military downed: <b>'+militaryKills+'</b><br>Time: <b>'+fmtTime(elapsed)+'</b>';
  $('winov').style.display='flex';
  sfxRoar();
 }
@@ -798,8 +1219,9 @@ function update(dt){
   const wx=c*mx-s*my, wz=-s*mx-c*my;
   const l=Math.hypot(wx,wz)||1;
   targetYaw=Math.atan2(wx,wz);
-  gz.position.x+=wx/l*SPEED*dt;
-  gz.position.z+=wz/l*SPEED*dt;
+  const spd=SPEED*(rageMode?1.12:1);
+  gz.position.x+=wx/l*spd*dt;
+  gz.position.z+=wz/l*spd*dt;
   gz.position.x=Math.max(-HALF-30,Math.min(HALF+30,gz.position.x));
   gz.position.z=Math.max(-HALF-30,Math.min(HALF+30,gz.position.z));
   moveSpeed=SPEED;
@@ -926,6 +1348,15 @@ function update(dt){
    if(leapState!=='air'&&dx*dx+dz*dz<20)flattenCar(c);
   }
  }
+ // crush ground military units by walking into them
+ if(moveSpeed>4){
+  for(const u of militaryUnits.slice()){
+   if(u.m.position.y>6)continue;
+   const dx=u.m.position.x-gz.position.x, dz=u.m.position.z-gz.position.z;
+   if(dx*dx+dz*dz<42)killUnit(u);
+  }
+ }
+ updateMilitary(dt);
  // collapsing buildings
  for(let i=collapsing.length-1;i>=0;i--){
   const c=collapsing[i]; c.t+=dt;
@@ -1038,6 +1469,21 @@ window.G={
   const n=d.length/4;
   return {nonBlackPct:Math.round(nb/n*100), avg:[Math.round(r/n),Math.round(g/n),Math.round(b/n)], drawCalls:renderer.info.render.calls, triangles:renderer.info.render.triangles};
  },
+ get hp(){return gzHP;},
+ get rage(){return rageMode;},
+ get threat(){return threatLevel;},
+ get units(){return militaryUnits.length;},
+ get projN(){let n=0;for(const p of projectiles)if(p.active)n++;return n;},
+ get milKills(){return militaryKills;},
+ get objDone(){return objectives.map(o=>o.done);},
+ get baseHp(){return milBase&&!milBase.destroyed?milBase.hp:-1;},
+ get nukeActive(){return nukeActive;},
+ setHP(v){gzHP=Math.max(0,Math.min(gzHPMax,v));lastHpShown=-1;updateHUD();},
+ spawnUnitAt(type,x,z){return !!spawnUnit(type||'tank',x,z);},
+ hurt(n){damageGodzilla(n||50);},
+ nuke(){startNukeStrike();},
+ setThreat(t){threatOverride=t||0;},
+ completeObjs(){for(const b of buildings.slice())if(b.isObjective&&!b.destroyed)destroyBuilding(b,true);},
  get errors(){return window.__errors;}
 };
 window.__ready=true;</script>
