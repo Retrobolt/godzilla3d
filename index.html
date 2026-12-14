@@ -58,6 +58,9 @@ background:radial-gradient(circle at 35% 30%,#ff9d6e,#c22e12 72%);border-color:#
 #spiralbtn.cd{filter:grayscale(.85);opacity:.55;}
 #pulsebtn{right:calc(210px + env(safe-area-inset-right));bottom:calc(110px + env(safe-area-inset-bottom));
 background:radial-gradient(circle at 35% 30%,#c9a0ff,#5a18b2 72%);border-color:#d9c0ff;box-shadow:0 0 14px rgba(150,80,255,.4);}
+#stompbtn{right:calc(288px + env(safe-area-inset-right));bottom:calc(32px + env(safe-area-inset-bottom));
+background:radial-gradient(circle at 35% 30%,#ffe27d,#a87b12 72%);border-color:#fff0b0;box-shadow:0 0 14px rgba(255,210,80,.4);}
+#beambtn.ready{animation:pulse .5s infinite alternate;box-shadow:0 0 40px rgba(255,255,255,.8);border-color:#fff;}
 #radlabel{font-size:9px;font-weight:700;letter-spacing:2px;text-align:right;opacity:.85;
 text-shadow:0 1px 4px #000;margin-top:5px;}
 #radbar{height:7px;background:rgba(20,26,42,.85);border:1px solid #39445f;border-radius:5px;overflow:hidden;margin-top:3px;}
@@ -126,19 +129,21 @@ box-shadow:0 0 28px rgba(80,170,255,.6);font-family:inherit;}
 <button id="leapbtn" class="abtn">LEAP</button>
 <button id="spiralbtn" class="abtn">SPIRAL<br>RAY</button>
 <button id="pulsebtn" class="abtn">NUCLEAR<br>PULSE</button>
+<button id="stompbtn" class="abtn">STOMP</button>
 
 <div class="overlay" id="startov">
  <h1>GODZILLA 89</h1><h2>3D CITY RAMPAGE</h2>
  <p>🦖 Drag on the <b>left</b> side to move · drag the <b>right</b> side to steer the camera.<br>
  💥 Walk into buildings to smash them, run over cars for bonus points.<br>
- ☢ <b>ATOMIC BREATH</b> is free — but destroying things charges your <b>RADIATION</b> meter.</p>
+ ☢ <b>ATOMIC BREATH</b> is free — <b>HOLD to charge</b> a focused beam. Destroying things charges your <b>RADIATION</b> meter; at 100% radiation, breath becomes an <b>OVERCHARGE</b> super beam.</p>
  <p>🎯 <b>OBJECTIVES</b>: blackout the power grid, topple the landmark, destroy the military base — complete all three to bring the city down.<br>
  🪖 The <b>military fights back</b> — the more you destroy, the harder they hit. Watch your <b>VITALITY</b>.</p>
  <p>🌀 <b>TAIL WHIP</b> — spin and devastate everything around you (free)<br>
  🚀 <b>LEAP</b> — Hedorah-style breath-jet jump, straight from 1971!<br>
  🔥 <b>SPIRAL RAY</b> — red super beam, 40% radiation (King Ghidorah, 1991)<br>
- ☢ <b>NUCLEAR PULSE</b> — obliterates the whole area, 100% radiation (first fired in Biollante, 1989!)</p>
- <p>Keyboard: WASD move · Space breath · E tail · Q leap · R spiral · T pulse</p>
+ ☢ <b>NUCLEAR PULSE</b> — obliterates the whole area, 100% radiation (first fired in Biollante, 1989!)<br>
+ 💥 <b>STOMP</b> — jump-slam shockwave that stuns and crushes the military around you</p>
+ <p>Keyboard: WASD move · hold Space for charged breath · E tail · Q leap · R spiral · T pulse · F stomp</p>
  <button class="bigbtn" id="startbtn">▶ TAP TO RAMPAGE</button>
 </div>
 <div class="overlay" id="winov" style="display:none">
@@ -537,6 +542,10 @@ function endPointer(e){
 }
 dom.addEventListener('pointerup',endPointer);
 dom.addEventListener('pointercancel',endPointer);
+// safety nets: any release path ends an atomic charge
+addEventListener('pointerup',()=>beamRelease());
+addEventListener('pointercancel',()=>beamRelease());
+addEventListener('blur',()=>beamRelease());
 addEventListener('keydown',e=>{
  keys[e.code]=true;
  if(e.code==='Space'){e.preventDefault();beamPress();}
@@ -544,16 +553,19 @@ addEventListener('keydown',e=>{
  if(e.code==='KeyQ')leapPress();
  if(e.code==='KeyR')beamPress('spiral');
  if(e.code==='KeyT')pulsePress();
+ if(e.code==='KeyF')stompPress();
  if(e.code==='Enter'&&state==='menu')startGame();
 });
-addEventListener('keyup',e=>{keys[e.code]=false;});
+addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='Space')beamRelease();});
 addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('gesturestart',e=>e.preventDefault());
 $('beambtn').addEventListener('pointerdown',e=>{e.stopPropagation();beamPress();});
+$('beambtn').addEventListener('pointerup',e=>{e.stopPropagation();beamRelease();});
 $('tailbtn').addEventListener('pointerdown',e=>{e.stopPropagation();tailPress();});
 $('leapbtn').addEventListener('pointerdown',e=>{e.stopPropagation();leapPress();});
 $('spiralbtn').addEventListener('pointerdown',e=>{e.stopPropagation();beamPress('spiral');});
 $('pulsebtn').addEventListener('pointerdown',e=>{e.stopPropagation();pulsePress();});
+$('stompbtn').addEventListener('pointerdown',e=>{e.stopPropagation();stompPress();});
 $('mutebtn').addEventListener('pointerdown',e=>{e.stopPropagation();toggleMute();});
 $('startbtn').addEventListener('pointerdown',e=>{e.stopPropagation();startGame();});
 $('againbtn').addEventListener('pointerdown',e=>{e.stopPropagation();location.reload();});
@@ -585,19 +597,43 @@ function layoutSpiral(){ const kids=spiralWrap.children;
  for(let i=0;i<kids.length;i++){ const a=i*1.13;
   kids[i].position.set(Math.cos(a)*2.4,Math.sin(a)*2.4,(i+0.5)/kids.length*beamLen); } }
 
+let chargeHeld=false, beamOC=false, beamR=1.1;
+const CHARGE_MAX=1.2;
 function beamPress(kind){
  if(state!=='play'||beamState!=='idle'||leapState!=='idle'||pulseState!=='idle'||tailState!=='idle')return;
  kind=kind||'atomic';
  if(kind==='spiral'){ if(energy<SPIRAL_COST)return; energy-=SPIRAL_COST; updateHUD(); }
  beamKind=kind; const P=BEAM_PARAMS[kind];
- beamState='charge'; chargeT=P.charge;
+ beamState='charge';
+ if(kind==='atomic'){ chargeT=0; chargeHeld=true; } // hold to charge, release to fire
+ else { chargeT=P.charge; chargeHeld=false; }
  beamBtnEl=(kind==='spiral')?$('spiralbtn'):$('beambtn');
  beamBtnEl.classList.add('charge');
  if(kind==='spiral')sfxSpiralCharge(); else sfxCharge();
 }
+function beamRelease(){
+ if(beamState!=='charge'||!chargeHeld)return;
+ chargeHeld=false;
+ startFire();
+}
 function startFire(){
+ if(state!=='play'){ // game ended mid-charge: cancel cleanly, no beam on the overlay
+  beamState='idle'; chargeHeld=false;
+  if(beamBtnEl)beamBtnEl.classList.remove('charge');
+  return;
+ }
  const P=BEAM_PARAMS[beamKind];
- beamState='fire'; fireT=P.fire; beamLen=P.len; beamDmg=P.dmg;
+ beamOC=false;
+ beamState='fire';
+ if(beamKind==='atomic'&&energy>=100){
+  // Final Wars-style overcharge: devours the whole radiation meter
+  beamOC=true; energy=0; updateHUD();
+  beamLen=280; beamDmg=140; fireT=3.2; beamR=2.0;
+  showAlert('☢ OVERCHARGE BEAM',1800);
+ }else if(beamKind==='atomic'){
+  const ch=Math.min(chargeT/CHARGE_MAX,1);
+  beamDmg=P.dmg*(0.85+0.65*ch); beamLen=P.len*(0.85+0.15*ch); fireT=P.fire; beamR=P.r*(0.9+0.35*ch);
+ }else{ beamLen=P.len; beamDmg=P.dmg; fireT=P.fire; beamR=P.r; }
  beamBtnEl.classList.remove('charge'); beamBtnEl.classList.add('fire');
  // snap to camera direction so the beam hits what the player looks at
  const s=Math.sin(camYaw), c=Math.cos(camYaw);
@@ -605,9 +641,11 @@ function startFire(){
  beamD.set(-s,0,-c);
  muzzle.getWorldPosition(beamO);
  beamCore.position.z=beamLen/2; beamGlow.position.z=beamLen/2;
- beamGroup.visible=true; beamLight.intensity=3; beamLight.color.setHex(P.light);
- beamCore.material.color.setHex(P.core); beamGlow.material.color.setHex(P.glow);
- finMat.emissive.setHex(beamKind==='spiral'?0xff5522:0x2288ff);
+ beamGroup.visible=true;
+ beamLight.intensity=beamOC?5:3; beamLight.color.setHex(beamOC?0xaaddff:P.light);
+ beamCore.material.color.setHex(beamOC?0xffffff:P.core);
+ beamGlow.material.color.setHex(beamOC?0x77ccff:P.glow);
+ finMat.emissive.setHex(beamOC?0xaaddff:(beamKind==='spiral'?0xff5522:0x2288ff));
  spiralWrap.visible=(beamKind==='spiral'); if(spiralWrap.visible)layoutSpiral();
  startBeamHum();
 }
@@ -619,18 +657,23 @@ function endFire(){
  stopBeamHum();
 }
 function updateBeamDamage(dt){
- const br=BEAM_PARAMS[beamKind].r;
+ const br=beamR;
+ const pierce=(beamKind==='spiral'||beamOC);
+ const hits=[];
  for(const b of buildings){
   if(b.destroyed)continue;
   const t=(b.cx-beamO.x)*beamD.x+(b.cz-beamO.z)*beamD.z;
   if(t<0||t>beamLen)continue;
   const px=beamO.x+beamD.x*t, pz=beamO.z+beamD.z*t;
   const dd=Math.hypot(b.cx-px,b.cz-pz);
-  if(dd<b.radius+br+2.5){
-   b.hp-=beamDmg*dt;
-   if(Math.random()<dt*6)spawnDebrisAt(px,pz,1,0.5);
-   if(b.hp<=0)destroyBuilding(b);
-  }
+  if(dd<b.radius+br+2.5)hits.push({b:b,t:t,px:px,pz:pz});
+ }
+ hits.sort((a,b2)=>a.t-b2.t);
+ const targets=pierce?hits:hits.slice(0,1); // atomic focuses the nearest target; spiral/overcharge pierce the line
+ for(const h of targets){
+  h.b.hp-=beamDmg*dt;
+  if(Math.random()<dt*6)spawnDebrisAt(h.px,h.pz,1,0.5);
+  if(h.b.hp<=0)destroyBuilding(h.b);
  }
  for(const c of cars){
   if(c.flat)continue;
@@ -679,6 +722,8 @@ function tailPress(){
   const dx=c.m.position.x-gz.position.x, dz=c.m.position.z-gz.position.z;
   if(dx*dx+dz*dz<TAIL_R*TAIL_R)flattenCar(c); }
  damageUnitsInRadius(gz.position.x,gz.position.z,TAIL_R,TAIL_DMG*dmgMult(),false);
+ clearProjectilesInRadius(gz.position.x,gz.position.z,TAIL_R); // swat incoming fire out of the air
+ igniteLeaksInRadius(gz.position.x,gz.position.z,TAIL_R);
  shake=Math.min(shake+0.5,1.2); sfxWhoosh();
 }
 
@@ -707,6 +752,7 @@ function leapLand(){
   const dx=c.m.position.x-gz.position.x, dz=c.m.position.z-gz.position.z;
   if(dx*dx+dz*dz<LEAP_R*LEAP_R)flattenCar(c); }
  damageUnitsInRadius(gz.position.x,gz.position.z,LEAP_R,70*dmgMult(),true);
+ igniteLeaksInRadius(gz.position.x,gz.position.z,LEAP_R);
  spawnDebrisAt(gz.position.x,gz.position.z,10,0.9);
  shake=Math.min(shake+0.7,1.3); sfxThud(); sfxBoom();
  addEnergy(2);
@@ -738,10 +784,109 @@ function pulseRelease(){
   const dx=c.m.position.x-gz.position.x, dz=c.m.position.z-gz.position.z;
   if(dx*dx+dz*dz<PULSE_R*PULSE_R)flattenCar(c); }
  damageUnitsInRadius(gz.position.x,gz.position.z,PULSE_R,99999,false);
+ igniteLeaksInRadius(gz.position.x,gz.position.z,PULSE_R);
+}
+
+// ---------- ground-pound stomp ----------
+let stompState='idle', stompT=0, stompCD=0;
+const STOMP_UP=0.32, STOMP_DOWN=0.22, STOMP_H=9, STOMP_R=40, STOMP_DMG=120, STOMP_CD=5;
+function stompPress(){
+ if(state!=='play'||stompState!=='idle'||stompCD>0||beamState!=='idle'||leapState!=='idle'||pulseState!=='idle'||tailState!=='idle')return;
+ stompState='up'; stompT=STOMP_UP; sfxWhoosh();
+}
+function stompLand(){
+ stompState='idle'; stompCD=STOMP_CD; gz.position.y=0;
+ spawnRing(gz.position.x,gz.position.z,STOMP_R,0.6,0xffd9a0);
+ spawnRing(gz.position.x,gz.position.z,STOMP_R*0.55,0.4,0xffffff);
+ for(const b of buildings){ if(b.destroyed)continue;
+  const dx=b.cx-gz.position.x, dz=b.cz-gz.position.z;
+  if(dx*dx+dz*dz<STOMP_R*STOMP_R){ b.hp-=60;
+   if(b.hp<=0)destroyBuilding(b); else {b.lastHit=gameT; spawnDebrisAt(b.cx,b.cz,2,0.6);} } }
+ for(const c of cars){ if(c.flat)continue;
+  const dx=c.m.position.x-gz.position.x, dz=c.m.position.z-gz.position.z;
+  if(dx*dx+dz*dz<STOMP_R*STOMP_R)flattenCar(c); }
+ damageUnitsInRadius(gz.position.x,gz.position.z,STOMP_R,STOMP_DMG*dmgMult(),false);
+ stunUnitsInRadius(gz.position.x,gz.position.z,STOMP_R+15,2.5);
+ clearProjectilesInRadius(gz.position.x,gz.position.z,STOMP_R);
+ igniteLeaksInRadius(gz.position.x,gz.position.z,STOMP_R);
+ spawnDebrisAt(gz.position.x,gz.position.z,12,1);
+ shake=Math.min(shake+1.0,1.4); sfxThud(); sfxBoom();
+ addEnergy(3);
+}
+function stunUnitsInRadius(x,z,r,dur){
+ for(const u of militaryUnits){
+  const dx=u.m.position.x-x, dz=u.m.position.z-z;
+  if(dx*dx+dz*dz<r*r)u.stunT=Math.max(u.stunT||0,dur);
+ }
+}
+function clearProjectilesInRadius(x,z,r){
+ let n=0;
+ for(const p of projectiles){ if(!p.active)continue;
+  const dx=p.mesh.position.x-x, dz=p.mesh.position.z-z;
+  if(dx*dx+dz*dz<r*r){p.active=false; p.mesh.visible=false; n++;} }
+ return n;
+}
+
+// ---------- gas leaks: ignition → chain explosions ----------
+const gasLeaks=[];
+function setupGasLeaks(){
+ let tries=0;
+ while(gasLeaks.length<8&&tries<300){
+  tries++;
+  const x=(Math.random()*2-1)*(HALF-30), z=(Math.random()*2-1)*(HALF-30);
+  let ok=true;
+  for(const b of buildings){ if(Math.hypot(b.cx-x,b.cz-z)<b.radius+7){ok=false;break;} }
+  if(!ok)continue;
+  const m=new THREE.Mesh(new THREE.CircleGeometry(2.6,12),
+   new THREE.MeshBasicMaterial({color:0x9fff5a,transparent:true,opacity:0.5,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+  m.rotation.x=-Math.PI/2; m.position.set(x,0.18,z); scene.add(m);
+  gasLeaks.push({x:x,z:z,m:m,fuse:-1,done:false});
+ }
+}
+function igniteLeaksInRadius(x,z,r){
+ for(const l of gasLeaks){ if(l.done||l.fuse>=0)continue;
+  const dx=l.x-x, dz=l.z-z;
+  if(dx*dx+dz*dz<r*r)l.fuse=0.3; }
+}
+function updateGasLeaks(dt){
+ for(const l of gasLeaks){
+  if(l.done)continue;
+  if(beamState==='fire'&&l.fuse<0){ // breath ignites leaks it sweeps over
+   const t=(l.x-beamO.x)*beamD.x+(l.z-beamO.z)*beamD.z;
+   if(t>=0&&t<=beamLen){
+    const px=beamO.x+beamD.x*t, pz=beamO.z+beamD.z*t;
+    if(Math.hypot(l.x-px,l.z-pz)<7)l.fuse=0.3;
+   }
+  }
+  if(l.fuse>=0){
+   l.fuse-=dt;
+   l.m.material.color.setHex(0xffaa33);
+   l.m.material.opacity=0.6+Math.sin(gameT*40)*0.3;
+   if(l.fuse<=0)explodeLeak(l);
+  }else{
+   l.m.material.opacity=0.35+Math.sin(gameT*3+l.x)*0.15;
+  }
+ }
+}
+function explodeLeak(l){
+ l.done=true; l.m.visible=false;
+ spawnRing(l.x,l.z,24,0.5,0xffcc66);
+ spawnDebrisAt(l.x,l.z,8,0.8);
+ sfxBoom(); shake=Math.min(shake+0.4,1.2);
+ for(const b of buildings){ if(b.destroyed)continue;
+  const dx=b.cx-l.x, dz=b.cz-l.z;
+  if(dx*dx+dz*dz<576){ b.hp-=90; if(b.hp<=0)destroyBuilding(b); } }
+ for(const c of cars){ if(c.flat)continue;
+  const dx=c.m.position.x-l.x, dz=c.m.position.z-l.z;
+  if(dx*dx+dz*dz<576)flattenCar(c); }
+ damageUnitsInRadius(l.x,l.z,24,110,false);
+ for(const l2 of gasLeaks){ if(l2.done||l2.fuse>=0)continue; // chain reaction
+  const dx=l2.x-l.x, dz=l2.z-l.z;
+  if(dx*dx+dz*dz<784)l2.fuse=0.28; }
 }
 function syncButtons(){
- const busy=beamState!=='idle'||pulseState!=='idle'||leapState!=='idle'||tailState!=='idle';
- const sp=$('spiralbtn'), pu=$('pulsebtn'), ta=$('tailbtn'), le=$('leapbtn');
+ const busy=beamState!=='idle'||pulseState!=='idle'||leapState!=='idle'||tailState!=='idle'||stompState!=='idle';
+ const sp=$('spiralbtn'), pu=$('pulsebtn'), ta=$('tailbtn'), le=$('leapbtn'), st=$('stompbtn');
  const spBusy=beamBtnEl===sp;
  sp.classList.toggle('off',!spBusy&&(energy<SPIRAL_COST||busy));
  sp.classList.toggle('ready',!spBusy&&energy>=SPIRAL_COST&&beamState==='idle');
@@ -749,6 +894,8 @@ function syncButtons(){
  pu.classList.toggle('ready',energy>=100&&!busy);
  ta.classList.toggle('off',tailCD>0||busy);
  le.classList.toggle('off',leapState!=='idle'||leapCD>0||busy);
+ st.classList.toggle('off',stompState!=='idle'||stompCD>0||busy);
+ $('beambtn').classList.toggle('ready',energy>=100&&beamState==='idle');
 }
 
 // ---------- extra SFX ----------
@@ -875,9 +1022,12 @@ function spawnUnit(type,x,z){
  const P=UNIT_PARAMS[type]; if(!P)return null;
  const u=getUnit(type);
  u.hp=P.hp; u.active=true; u.fireT=P.fireRate*(0.6+Math.random()*0.8);
+ u.stunT=0; u.warnT=0; u.dashT=0; u.dashHit=false; u.dashDX=0; u.dashDZ=0;
+ u.strafeT=5+Math.random()*5;
  u.m.visible=true;
  u.m.position.set(x,P.alt,z);
  u.m.rotation.y=Math.atan2(gz.position.x-x,gz.position.z-z);
+ u.m.rotation.z=0; u.m.scale.setScalar(1); // pooled units: clear stun-wobble / strafe-warn transforms
  militaryUnits.push(u);
  return u;
 }
@@ -1031,19 +1181,44 @@ function updateMilitary(dt){
  // unit AI
  for(const u of militaryUnits.slice()){
   const P=UNIT_PARAMS[u.type];
+  if(u.m.userData.rotor)u.m.userData.rotor.rotation.y+=dt*30;
+  if(u.stunT>0){ u.stunT-=dt; u.m.rotation.z=Math.sin(gameT*25)*0.1; continue; } // stunned: no move, no fire
+  u.m.rotation.z=0;
   const dx=gz.position.x-u.m.position.x, dz=gz.position.z-u.m.position.z;
   const dist=Math.hypot(dx,dz)||1;
   u.m.rotation.y=Math.atan2(dx,dz);
-  if(u.m.userData.rotor)u.m.userData.rotor.rotation.y+=dt*30;
   if(dist>P.range){
    u.m.position.x+=dx/dist*P.speed*dt;
    u.m.position.z+=dz/dist*P.speed*dt;
   }else{
-   if(u.type==='heli')u.m.position.y=P.alt+Math.sin(gameT*2+u.seed)*1.6;
    if(u.type==='jet'){
+    // telegraphed strafe run: warn, then dash through Godzilla's position
+    if(u.warnT>0){
+     u.warnT-=dt;
+     u.m.scale.setScalar(1+Math.sin(gameT*20)*0.18);
+     if(u.warnT<=0){
+      u.m.scale.setScalar(1);
+      u.dashT=1.15; u.dashHit=false;
+      const l=dist||1; u.dashDX=dx/l; u.dashDZ=dz/l;
+      showAlert('⚠ JET STRAFE RUN',1100); sfxWhoosh();
+     }
+     continue;
+    }
+    if(u.dashT>0){
+     u.dashT-=dt;
+     u.m.position.x+=u.dashDX*55*dt; u.m.position.z+=u.dashDZ*55*dt;
+     if(!u.dashHit){
+      const ddx=u.m.position.x-gz.position.x, ddz=u.m.position.z-gz.position.z;
+      if(ddx*ddx+ddz*ddz<81){ u.dashHit=true; damageGodzilla(40); }
+     }
+     continue;
+    }
+    u.strafeT-=dt;
+    if(u.strafeT<=0){ u.strafeT=6+Math.random()*5; u.warnT=0.9; continue; }
     u.m.position.x+=Math.cos(gameT*1.6+u.seed)*P.speed*0.35*dt;
     u.m.position.z+=Math.sin(gameT*1.6+u.seed)*P.speed*0.35*dt;
    }
+   if(u.type==='heli')u.m.position.y=P.alt+Math.sin(gameT*2+u.seed)*1.6;
    u.fireT-=dt;
    if(u.fireT<=0){ fireProjectile(u); u.fireT=P.fireRate*(0.8+Math.random()*0.5); }
   }
@@ -1064,6 +1239,7 @@ function updateMilitary(dt){
 // --- damage to Godzilla / rage / defeat ---
 function damageGodzilla(amount){
  if(state!=='play'||gzHP<=0)return;
+ if(leapState==='air')amount*=0.5; // airborne: harder to hit
  gzHP-=amount; lastHurtT=gameT;
  flashDamage(); shake=Math.min(shake+0.3,1.1); sfxThud();
  if(!rageMode&&gzHP<=gzHPMax*0.3&&gzHP>0)enterRage();
@@ -1080,7 +1256,7 @@ function enterRage(){
 function lose(){
  if(state!=='play')return;
  state='lost';
- for(const id of ['beambtn','tailbtn','leapbtn','spiralbtn','pulsebtn'])$(id).style.display='none';
+ for(const id of ['beambtn','tailbtn','leapbtn','spiralbtn','pulsebtn','stompbtn'])$(id).style.display='none';
  hideJoy();
  const pct=Math.round(destroyedCount/buildings.length*100);
  const od=objectives.filter(o=>o.done).length;
@@ -1132,6 +1308,7 @@ function flashWhite(){
 }
 
 setupObjectives();
+setupGasLeaks();
 
 // ---------- destruction ----------
 function destroyBuilding(b,quiet){
@@ -1167,7 +1344,7 @@ function startGame(){
  if(state!=='menu')return;
  state='play';
  $('startov').style.display='none';
- for(const id of ['beambtn','tailbtn','leapbtn','spiralbtn','pulsebtn'])$(id).style.display='block';
+ for(const id of ['beambtn','tailbtn','leapbtn','spiralbtn','pulsebtn','stompbtn'])$(id).style.display='block';
  gzHP=gzHPMax; rageMode=false; lastHurtT=-99; lastHpShown=-1;
  militaryKills=0; threatLevel=1; threatOverride=0; milSpawnT=3.5;
  nukeTimer=20; milBaseDestroyed=false; nukeActive=false;
@@ -1179,7 +1356,7 @@ function startGame(){
 function win(cause){
  state='won';
  $('wintitle').textContent=cause==='objectives'?'CITY FALLS':'CITY DESTROYED';
- for(const id of ['beambtn','tailbtn','leapbtn','spiralbtn','pulsebtn'])$(id).style.display='none'; hideJoy();
+ for(const id of ['beambtn','tailbtn','leapbtn','spiralbtn','pulsebtn','stompbtn'])$(id).style.display='none'; hideJoy();
  $('winstats').innerHTML='Score: <b>'+score+'</b><br>Buildings leveled: <b>'+destroyedCount+'</b><br>Objectives: <b>'+objectives.filter(o=>o.done).length+'/3</b><br>Military downed: <b>'+militaryKills+'</b><br>Time: <b>'+fmtTime(elapsed)+'</b>';
  $('winov').style.display='flex';
  sfxRoar();
@@ -1264,18 +1441,26 @@ function update(dt){
  blob.scale.setScalar(Math.max(0.45,1-leapH/45));
  // beam state machine
  if(beamState==='charge'){
+ if(beamKind==='atomic'&&chargeHeld){
+  chargeT+=dt; // hold to charge
+  const ch=Math.min(chargeT/CHARGE_MAX,1);
+  finMat.emissiveIntensity=0.5+2.2*ch;
+  muzzleGlow.scale.setScalar(2.2+ch*4.5);
+  if(chargeT>=CHARGE_MAX)startFire();
+ }else{
   const chg=BEAM_PARAMS[beamKind].charge;
   chargeT-=dt; finMat.emissiveIntensity=1.4*(1-chargeT/chg);
   muzzleGlow.scale.setScalar(2.2+(1-chargeT/chg)*2.5);
   if(chargeT<=0)startFire();
- }else if(beamState==='fire'){
+ }
+}else if(beamState==='fire'){
   fireT-=dt; finMat.emissiveIntensity=1.6;
   // beam direction locked to head facing, re-evaluated every frame
   beamD.set(Math.sin(gz.rotation.y),0,Math.cos(gz.rotation.y));
   muzzle.getWorldPosition(beamO);
   beamGroup.position.copy(beamO);
   beamGroup.lookAt(beamO.x+beamD.x*beamLen,beamO.y,beamO.z+beamD.z*beamLen);
-  const r=BEAM_PARAMS[beamKind].r*(1+Math.sin(gameT*40)*0.15);
+  const r=beamR*(1+Math.sin(gameT*40)*0.15);
   beamCore.scale.set(r,beamLen,r); beamGlow.scale.set(r*2.6,beamLen,r*2.6);
   if(spiralWrap.visible)spiralWrap.rotation.z=gameT*9;
   muzzleGlow.scale.set(5+Math.sin(gameT*30)*1.5,5+Math.sin(gameT*30)*1.5,1);
@@ -1295,6 +1480,16 @@ function update(dt){
   tailT-=dt;
   if(tailT<=0){tailState='idle';tailCD=TAIL_CD;}
  }else if(tailCD>0)tailCD-=dt;
+ // ground-pound stomp machine
+ if(stompState==='up'){
+  stompT-=dt;
+  gz.position.y=STOMP_H*(1-Math.max(0,stompT)/STOMP_UP);
+  if(stompT<=0){stompState='down';stompT=STOMP_DOWN;sfxWhoosh();}
+ }else if(stompState==='down'){
+  stompT-=dt;
+  gz.position.y=STOMP_H*Math.max(0,stompT)/STOMP_DOWN;
+  if(stompT<=0)stompLand();
+ }else if(stompCD>0)stompCD-=dt;
  // nuclear pulse machine (1989 Biollante finale)
  if(pulseState==='charge'){
   pulseT-=dt;
@@ -1357,6 +1552,7 @@ function update(dt){
   }
  }
  updateMilitary(dt);
+ updateGasLeaks(dt);
  // collapsing buildings
  for(let i=collapsing.length-1;i>=0;i--){
   const c=collapsing[i]; c.t+=dt;
@@ -1484,6 +1680,17 @@ window.G={
  nuke(){startNukeStrike();},
  setThreat(t){threatOverride=t||0;},
  completeObjs(){for(const b of buildings.slice())if(b.isObjective&&!b.destroyed)destroyBuilding(b,true);},
+ stomp(){stompPress();},
+ release(){beamRelease();},
+ get beamDmg(){return beamDmg;},
+ get beamOC(){return beamOC;},
+ get chargeT(){return chargeT;},
+ get stompState(){return stompState;},
+ leaks(){let n=0;for(const l of gasLeaks)if(!l.done)n++;return n;},
+ leakPositions(){return gasLeaks.filter(l=>!l.done).map(l=>[Math.round(l.x),Math.round(l.z)]);},
+ unitsInfo(){return militaryUnits.filter(u=>u.active).map(u=>({type:u.type,x:Math.round(u.m.position.x),z:Math.round(u.m.position.z),hp:Math.round(u.hp),stun:Math.round((u.stunT||0)*10)/10,warn:u.warnT>0,dash:u.dashT>0}));},
+ igniteLeaks(){for(const l of gasLeaks)if(!l.done)l.fuse=0.05;},
+ stunAll(){stunUnitsInRadius(gz.position.x,gz.position.z,2000,3);},
  get errors(){return window.__errors;}
 };
 window.__ready=true;</script>
